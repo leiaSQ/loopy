@@ -100,13 +100,20 @@ func (r *Run) Execute(ctx context.Context, n int) error {
 	if err := st.ledgered(); err != nil {
 		return fmt.Errorf("the ledger does not reconcile: %w", err)
 	}
-	if err := st.l.WriteCSV(r.dirs.Ledger()); err != nil {
+	// The published ledger and run report always describe the published layer: a run
+	// that stops before Phase 8 writes its own under interim/ and leaves them alone.
+	ledger, report := r.dirs.Ledger(), r.dirs.RunReport()
+	if n < 8 {
+		ledger = filepath.Join(r.dirs.Interim(), fmt.Sprintf("adjustment_ledger_phase%d.csv", n))
+		report = filepath.Join(r.dirs.Interim(), fmt.Sprintf("run_report_phase%d.md", n))
+	}
+	if err := st.l.WriteCSV(ledger); err != nil {
 		return err
 	}
-	if err := os.WriteFile(r.dirs.RunReport(), []byte(st.md.String()), 0o644); err != nil {
+	if err := os.WriteFile(report, []byte(st.md.String()), 0o644); err != nil {
 		return err
 	}
-	r.Logf("ledger %s (%d rows, reconciled); report %s", r.dirs.Ledger(), len(st.l.Entries), r.dirs.RunReport())
+	r.Logf("ledger %s (%d rows, reconciled); report %s", ledger, len(st.l.Entries), report)
 	if n >= 9 {
 		if err := r.qa(st, st.opm); err != nil {
 			return err
