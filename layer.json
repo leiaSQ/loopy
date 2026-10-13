@@ -109,7 +109,7 @@
   },
   "federal": {
     "usf_per_worker": 200,
-    "replace_lodes_placement": null,
+    "replace_lodes_placement": false,
     "opm_cols": {
       "agency": "agency_code",
       "agency_name": "agency",

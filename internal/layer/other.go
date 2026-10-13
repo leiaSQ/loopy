@@ -38,7 +38,7 @@ var nonUISeeds = []seed{
 
 var blockMovesInput = Input{Name: "block_moves.csv", PerVintage: true, Phase: "6",
 	Header: []string{"from_block", "to_block", "field", "amount", "reason", "approved", "source", "confidence"},
-	Doc:    "Moves you approve between blocks: geocoding anomalies, contractor headquarters, population on blocks without housing. field is JOBS or POP; approved must be yes. Phase 6 writes candidates to outputs/diagnostics/; copy the ones you approve here."}
+	Doc:    "Moves you approve between blocks: geocoding anomalies, contractor headquarters, population on blocks without housing. field is JOBS, POP, or JOBS_FED / JOBS_SLGOV (which move JOBS with them); approved must be yes. Candidates are in outputs/diagnostics/block_moves_proposed*.csv; copy the ones you approve here."}
 
 var tazOverridesInput = Input{Name: "taz_overrides.csv", Phase: "7",
 	Header: []string{"taz", "action", "factor", "notes", "source", "confidence"},
@@ -160,17 +160,22 @@ func (r *Run) applyMoves(st *stage) error {
 		if err != nil || !ok || v <= 0 {
 			return fmt.Errorf("block_moves.csv line %s: amount must be a positive number", row["_line"])
 		}
-		f := row["field"]
-		if f != colJobs && f != colPop {
-			return fmt.Errorf("block_moves.csv line %s: field %q, want JOBS or POP", row["_line"], f)
+		// JOBS_FED and JOBS_SLGOV moves carry the same jobs in the JOBS total too, so
+		// the federal or government column does not stay behind on the old block.
+		fields := map[string][]string{colJobs: {colJobs}, colPop: {colPop},
+			colJobsFed: {colJobs, colJobsFed}, colJobsSLGov: {colJobs, colJobsSLGov}}[row["field"]]
+		if fields == nil {
+			return fmt.Errorf("block_moves.csv line %s: field %q, want JOBS, JOBS_FED, JOBS_SLGOV or POP", row["_line"], row["field"])
 		}
 		if row["reason"] == "" || row["source"] == "" || !validConfidence(row["confidence"]) {
 			return fmt.Errorf("block_moves.csv line %s: reason, source and confidence are required", row["_line"])
 		}
-		err = st.l.Move(st.t, row["from_block"], map[string]float64{row["to_block"]: v},
-			Entry{Phase: "6", Field: f, Reason: "approved: " + row["reason"], Source: row["source"], Confidence: row["confidence"]})
-		if err != nil {
-			return fmt.Errorf("block_moves.csv line %s: %w", row["_line"], err)
+		for _, f := range fields {
+			err = st.l.Move(st.t, row["from_block"], map[string]float64{row["to_block"]: v},
+				Entry{Phase: "6", Field: f, Reason: "approved: " + row["reason"], Source: row["source"], Confidence: row["confidence"]})
+			if err != nil {
+				return fmt.Errorf("block_moves.csv line %s: %w", row["_line"], err)
+			}
 		}
 		n++
 	}

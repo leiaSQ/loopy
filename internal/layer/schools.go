@@ -169,8 +169,8 @@ func (r *Run) reallocateDistrict(st *stage, row Row, schools map[string]*School,
 	if err := st.fixed(shares, e); err != nil {
 		return err
 	}
-	st.note(fmt.Sprintf("%s (LEA %s): moved %.0f of %.0f jobs from block %s to %d school blocks; staff ratio %.3f (%.0f staff / %.0f teacher FTE); %.0f stay as central office.",
-		lea.Name, lea.LEAID, move, t.Get(lump, colJobs)+move, lump, len(shares), ratio, lea.StaffFTE, lea.TeacherFTE, t.Get(lump, colJobs)))
+	st.note(fmt.Sprintf("%s (LEA %s): spread %.0f jobs from block %s over %d school blocks (staff ratio %.3f = %.0f staff / %.0f teacher FTE); %.0f state/local jobs stay as central office; the block now has %.0f jobs in all (with its own schools' share and its non-government jobs).",
+		lea.Name, lea.LEAID, move, lump, len(shares), ratio, lea.StaffFTE, lea.TeacherFTE, t.Get(lump, colJobsSLGov)-shares[lump], t.Get(lump, colJobs)))
 	if len(imputed) > 0 {
 		st.note(fmt.Sprintf("  %d schools without teacher FTE, imputed at the district median FTE per student (confidence lowered): %s", len(imputed), strings.Join(imputed, "; ")))
 	}
