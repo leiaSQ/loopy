@@ -27,7 +27,7 @@ type Config struct {
 	Vintage string `json:"vintage"`
 	// TigerURL is the per-state tabulation-block shapefile; see Expand for placeholders.
 	TigerURL      string    `json:"tiger_url"`
-	CensusAPI     CensusAPI `json:"census_api"`
+	Decennial     Decennial `json:"decennial"`
 	LODES         LODES     `json:"lodes"`
 	States        []State   `json:"states"`
 	StudyCounties []string  `json:"study_counties"`
@@ -46,12 +46,30 @@ type Config struct {
 	hash string
 }
 
-// CensusAPI names the decennial dataset and the variables read from it, keyed by the
-// column they become. Every variable is checked against the dataset's variables.json
-// before any data request, so a renamed 2030 table fails loudly instead of reading as 0.
-type CensusAPI struct {
-	Dataset string            `json:"dataset"` // e.g. "2020/dec/pl"
-	Vars    map[string]string `json:"vars"`
+// Decennial is the redistricting (PL 94-171) summary file: per-state pipe-delimited
+// segments joined on LOGRECNO. Bulk files need no API key, and cover every block in the
+// state. Column positions are not hard-coded: they are counted from the dataset's
+// variables.json (which serves without a key) using Segments, so a 2030 file with a
+// renamed or resized table fails loudly instead of reading the wrong column.
+type Decennial struct {
+	ZipURL       string `json:"zip_url"`       // placeholders as Expand, plus {statename}
+	VariablesURL string `json:"variables_url"` // Census API variables.json for the dataset
+	// Segments lists the table groups in each segment file, in order (segment 1 first).
+	Segments [][]string `json:"segments"`
+	// SegmentHeader is the count of leading identifier fields in a segment record
+	// (FILEID, STUSAB, CHARITER, CIFSN, LOGRECNO for 2020).
+	SegmentHeader int `json:"segment_header"`
+	// GeoFields are 0-based positions in the geographic header file.
+	GeoFields   GeoFields `json:"geo_fields"`
+	BlockSumlev string    `json:"block_sumlev"`
+	// Vars maps an output column to a variable name, e.g. "GQ_INST": "P5_002N".
+	Vars map[string]string `json:"vars"`
+}
+
+type GeoFields struct {
+	Sumlev   int `json:"sumlev"`
+	Logrecno int `json:"logrecno"`
+	Geocode  int `json:"geocode"`
 }
 
 type LODES struct {
@@ -68,16 +86,35 @@ type LODES struct {
 type State struct {
 	FIPS string `json:"fips"`
 	Abbr string `json:"abbr"`
+	Name string `json:"name"` // as in Census directory names: "District_of_Columbia"
 }
 
+// Education sources. The Urban Institute Education Data API mirrors NCES CCD and
+// IPEDS with stable URLs; private schools (PSS) and IPEDS distance-education counts are
+// not in it, so those come from NCES files named here. Phase 2 reports when a newer
+// year than the configured one is available, but never switches on its own.
 type Education struct {
-	API string `json:"api"`
-	// Data years per source; 0 means find the newest the API serves at fetch time and
-	// record it in MANIFEST.csv.
-	CCDYear    int                  `json:"ccd_year"`
-	PSSYear    int                  `json:"pss_year"`
-	IPEDSYear  int                  `json:"ipeds_year"`
-	GradeBands map[string][2]string `json:"grade_bands"` // ENR column suffix -> [first, last] grade
+	API       string `json:"api"`
+	CCDYear   int    `json:"ccd_year"`   // fall of the school year: 2023 = 2023-24
+	IPEDSYear int    `json:"ipeds_year"` // fall enrollment year
+	// Endpoints are API paths under API, keyed by the raw file stem they are saved as.
+	// Placeholders: {ccd_year} {ipeds_year} {fips} {grade}; {grade} entries are fetched
+	// once per value in Grades.
+	Endpoints map[string]string `json:"endpoints"`
+	Grades    []string          `json:"grades"`
+	PSSURL    string            `json:"pss_url"`
+	// PSSCols names the private-school file's columns; coordinates carry the survey
+	// year (LATITUDE24), so they change with every edition. Keys: id name state lat
+	// lon enrollment.
+	PSSCols map[string]string `json:"pss_cols"`
+	// IPEDSDistanceURL: the EF "A_DIST" file, exclusively-distance-education counts.
+	IPEDSDistanceURL string `json:"ipeds_distance_url"`
+	// DistCols: unitid, level (and LevelTotal, the code of the all-students row),
+	// exclusive (students enrolled exclusively in distance education).
+	DistCols       map[string]string `json:"distance_cols"`
+	DistLevelTotal string            `json:"distance_level_total"`
+	// GradeBands: ENR_<key> column -> [first, last] CCD grade code (-1 = PK, 0 = K).
+	GradeBands map[string][2]int `json:"grade_bands"`
 }
 
 type Diagnostics struct {
@@ -157,8 +194,28 @@ func (c *Config) validate() error {
 			bad("study_counties: %q is not a 5-digit county FIPS in one of the listed states", f)
 		}
 	}
-	if c.CensusAPI.Dataset == "" || len(c.CensusAPI.Vars) == 0 {
-		bad("census_api: dataset and vars are required")
+	d := c.Decennial
+	if d.ZipURL == "" || d.VariablesURL == "" || len(d.Segments) == 0 || len(d.Vars) == 0 || d.SegmentHeader < 1 || d.BlockSumlev == "" {
+		bad("decennial: zip_url, variables_url, segments, segment_header, block_sumlev and vars are required")
+	}
+	for _, s := range c.States {
+		if s.Name == "" {
+			bad("states: %s needs its Census directory name", s.Abbr)
+		}
+	}
+	e := c.Education
+	if e.API == "" || e.CCDYear == 0 || e.IPEDSYear == 0 || len(e.Endpoints) == 0 {
+		bad("education: api, ccd_year, ipeds_year and endpoints are required")
+	}
+	for _, k := range []string{"id", "name", "state", "lat", "lon", "enrollment"} {
+		if e.PSSURL != "" && e.PSSCols[k] == "" {
+			bad("education.pss_cols.%s is required", k)
+		}
+	}
+	for _, k := range []string{"unitid", "level", "exclusive"} {
+		if e.IPEDSDistanceURL != "" && (e.DistCols[k] == "" || e.DistLevelTotal == "") {
+			bad("education.distance_cols.%s and distance_level_total are required", k)
+		}
 	}
 	if c.LODES.Version == "" || c.LODES.Year == 0 || c.LODES.WACURL == "" {
 		bad("lodes: version, year and wac_url are required")
@@ -178,7 +235,12 @@ func (c *Config) validate() error {
 	if c.Raking.FactorFlagLow <= 0 || c.Raking.FactorFlagHigh <= c.Raking.FactorFlagLow {
 		bad("raking: want 0 < factor_flag_low < factor_flag_high")
 	}
-	for _, t := range []string{c.TigerURL, c.LODES.WACURL, c.LODES.XwalkURL} {
+	for _, t := range e.Endpoints {
+		if _, err := c.expand(t, nil); err != nil {
+			bad("%v", err)
+		}
+	}
+	for _, t := range []string{c.TigerURL, c.LODES.WACURL, c.LODES.XwalkURL, d.ZipURL, d.VariablesURL, e.PSSURL, e.IPEDSDistanceURL} {
 		if _, err := c.expand(t, nil); err != nil {
 			bad("%v", err)
 		}
@@ -198,7 +260,7 @@ func (c *Config) Hash() string { return c.hash }
 func (c *Config) Path() string { return c.path }
 
 // Expand fills a URL template. Placeholders: {vintage} {yy} {version} {year} (LODES
-// year), and per call {fips} {st} {jt}. A placeholder left unfilled is an error.
+// year) {ccd_year} {ipeds_year}, and per call {fips} {st} {statename} {jt} {grade}. A placeholder left unfilled is an error.
 func (c *Config) Expand(tmpl string, kv map[string]string) string {
 	s, err := c.expand(tmpl, kv)
 	if err != nil {
@@ -207,14 +269,15 @@ func (c *Config) Expand(tmpl string, kv map[string]string) string {
 	return s
 }
 
-var placeholder = regexp.MustCompile(`\{[a-z]+\}`)
+var placeholder = regexp.MustCompile(`\{[a-z_]+\}`)
 
 func (c *Config) expand(tmpl string, kv map[string]string) (string, error) {
 	vals := map[string]string{
 		"vintage": c.Vintage, "yy": c.Suffix(), "version": c.LODES.Version,
-		"year": fmt.Sprint(c.LODES.Year),
+		"year":     fmt.Sprint(c.LODES.Year),
+		"ccd_year": fmt.Sprint(c.Education.CCDYear), "ipeds_year": fmt.Sprint(c.Education.IPEDSYear),
 		// Per-file values; a nil kv (validation) only checks the names are known.
-		"fips": "00", "st": "xx", "jt": "JT00",
+		"fips": "00", "st": "xx", "jt": "JT00", "statename": "X", "grade": "grade-1",
 	}
 	maps.Copy(vals, kv)
 	var missing []string

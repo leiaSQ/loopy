@@ -1,8 +1,21 @@
 {
   "vintage": "2020",
   "tiger_url": "https://www2.census.gov/geo/tiger/TIGER{vintage}/TABBLOCK{yy}/tl_{vintage}_{fips}_tabblock{yy}.zip",
-  "census_api": {
-    "dataset": "2020/dec/pl",
+  "decennial": {
+    "zip_url": "https://www2.census.gov/programs-surveys/decennial/{vintage}/data/01-Redistricting_File--PL_94-171/{statename}/{st}{vintage}.pl.zip",
+    "variables_url": "https://api.census.gov/data/{vintage}/dec/pl/variables.json",
+    "segments": [
+      ["P1", "P2"],
+      ["P3", "P4", "H1"],
+      ["P5"]
+    ],
+    "segment_header": 5,
+    "geo_fields": {
+      "sumlev": 2,
+      "logrecno": 7,
+      "geocode": 9
+    },
+    "block_sumlev": "750",
     "vars": {
       "POP_PL": "P1_001N",
       "HU_PL": "H1_001N",
@@ -27,21 +40,59 @@
     "xwalk_url": "https://lehd.ces.census.gov/data/lodes/{version}/{st}/{st}_xwalk.csv.gz"
   },
   "states": [
-    {"fips": "11", "abbr": "dc"},
-    {"fips": "24", "abbr": "md"},
-    {"fips": "51", "abbr": "va"}
+    {
+      "fips": "11",
+      "abbr": "dc",
+      "name": "District_of_Columbia"
+    },
+    {
+      "fips": "24",
+      "abbr": "md",
+      "name": "Maryland"
+    },
+    {
+      "fips": "51",
+      "abbr": "va",
+      "name": "Virginia"
+    }
   ],
   "study_counties": ["11001", "24031", "24033", "51013", "51059", "51107", "51510", "51600", "51610"],
   "target_year": 2023,
   "education": {
     "api": "https://educationdata.urban.org/api/v1",
-    "ccd_year": 0,
-    "pss_year": 0,
-    "ipeds_year": 0,
+    "ccd_year": 2023,
+    "ipeds_year": 2023,
+    "endpoints": {
+      "ccd_schools": "schools/ccd/directory/{ccd_year}/?fips={fips}",
+      "ccd_districts": "school-districts/ccd/directory/{ccd_year}/?fips={fips}",
+      "ccd_enrollment": "schools/ccd/enrollment/{ccd_year}/{grade}/?fips={fips}&race=99&sex=99",
+      "ipeds_directory": "college-university/ipeds/directory/{ipeds_year}/?fips={fips}",
+      "ipeds_characteristics": "college-university/ipeds/institutional-characteristics/{ipeds_year}/?fips={fips}",
+      "ipeds_fall_enrollment": "college-university/ipeds/fall-enrollment/{ipeds_year}/99/race/sex/?fips={fips}&race=99&sex=99",
+      "ipeds_staff_instructional": "college-university/ipeds/salaries-instructional-staff/{ipeds_year}/?fips={fips}",
+      "ipeds_staff_noninstructional": "college-university/ipeds/salaries-noninstructional-staff/{ipeds_year}/?fips={fips}"
+    },
+    "grades": ["grade-pk", "grade-k", "grade-1", "grade-2", "grade-3", "grade-4", "grade-5", "grade-6", "grade-7", "grade-8", "grade-9", "grade-10", "grade-11", "grade-12", "grade-14", "grade-99"],
+    "pss_url": "https://nces.ed.gov/surveys/pss/zip/pss2324_pu_csv.zip",
+    "pss_cols": {
+      "id": "PPIN",
+      "name": "PINST",
+      "state": "PSTABB",
+      "lat": "LATITUDE24",
+      "lon": "LONGITUDE24",
+      "enrollment": "NUMSTUDS"
+    },
+    "ipeds_distance_url": "https://nces.ed.gov/ipeds/datacenter/data/EF{ipeds_year}A_DIST.zip",
+    "distance_cols": {
+      "unitid": "UNITID",
+      "level": "EFDELEV",
+      "exclusive": "EFDEEXC"
+    },
+    "distance_level_total": "1",
     "grade_bands": {
-      "ELEM": ["PK", "5"],
-      "MS": ["6", "8"],
-      "HS": ["9", "12"]
+      "ELEM": [-1, 5],
+      "MS": [6, 8],
+      "HS": [9, 12]
     }
   },
   "diagnostics": {

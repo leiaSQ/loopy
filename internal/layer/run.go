@@ -3,6 +3,7 @@ package layer
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"time"
 )
 
@@ -43,10 +44,25 @@ func (r *Run) Execute(ctx context.Context, n int) error {
 		r.Logf("phase 1: %s ready under %s; inputs in %s", r.Cfg.Path(), r.dirs.Root, r.Inputs)
 		return nil
 	case 2:
-		return fmt.Errorf("phase 2 (acquire) is not built yet")
-	default:
-		return fmt.Errorf("phase %d is not built yet", n)
+		return r.acquire(ctx)
 	}
+
+	b, err := r.loadBase()
+	if err != nil {
+		return err
+	}
+	p := filepath.Join(r.dirs.Interim(), "blocks_base.gpkg")
+	if err := writeBlocksGPKG(p, "blocks_base", "Raw blocks: TIGER, PL 94-171, LODES WAC by job type", b, b.T); err != nil {
+		return err
+	}
+	r.Logf("wrote %s", p)
+	if err := r.diagnostics(b); err != nil {
+		return err
+	}
+	if n == 3 {
+		return nil
+	}
+	return fmt.Errorf("phase %d is not built yet (phases 1-3 ran)", n)
 }
 
 func (r *Run) scaffold() error {
