@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -340,7 +341,11 @@ func (r *Run) rake(ctx context.Context, st *stage) error {
 		res = append(res, x)
 	}
 
-	// Apply.
+	// Apply. The federal and state/local columns are parts of JOBS, so their flexible
+	// parts scale by the same factor; their fixed parts (placed from your inputs, traced
+	// through the ledger) stay as entered. Otherwise a block scaled down would show more
+	// federal jobs than jobs.
+	fixedPart := fixedComponents(st.l.Entries)
 	src := fmt.Sprintf("MWCOG Cooperative Forecast Round %s", c.Raking.COGRound)
 	for i, id := range t.IDs {
 		z := assign[id]
@@ -352,10 +357,20 @@ func (r *Run) rake(ctx context.Context, st *stage) error {
 		if flex <= 0 {
 			continue
 		}
-		err := st.l.Adjust(t, Entry{Block: id, Phase: "7", Field: colJobs, Delta: flex * (f - 1),
-			Reason: fmt.Sprintf("control to COG: TAZ %s factor %.4f on flexible jobs", z, f), Source: src, SourceDate: strconv.Itoa(c.TargetYear), Confidence: "med"})
-		if err != nil {
-			return err
+		reason := fmt.Sprintf("control to COG: TAZ %s factor %.4f on flexible jobs", z, f)
+		for _, col := range []string{colJobs, colJobsFed, colJobsSLGov} {
+			part := flex
+			if col != colJobs {
+				part = t.Col(col)[i] - fixedPart[[2]string{id, col}]
+			}
+			if part <= 0 {
+				continue
+			}
+			err := st.l.Adjust(t, Entry{Block: id, Phase: "7", Field: col, Delta: part * (f - 1),
+				Reason: reason, Source: src, SourceDate: strconv.Itoa(c.TargetYear), Confidence: "med"})
+			if err != nil {
+				return err
+			}
 		}
 	}
 
@@ -465,4 +480,35 @@ func (r *Run) rake(ctx context.Context, st *stage) error {
 		st.note("raking.control_population is true, but population control is not built: 2020 block counts are kept. Set it to false, or ask for it to be added.")
 	}
 	return nil
+}
+
+// fixedComponents is, per block, how much of JOBS_FED and JOBS_SLGOV was placed from
+// user inputs: each JOBS_FIXED delta counts toward the component that changed with it
+// (same block, phase and reason). Using the JOBS_FIXED amount, not the component's own
+// delta, matters on a lump's own block, where the component's move-out row shares the
+// reason with the small fixed share its own schools get back.
+func fixedComponents(entries []Entry) map[[2]string]float64 {
+	type key struct{ block, phase, reason string }
+	// Move prefixes its reason with MovePrefix; the JOBS_FIXED row of the same move does
+	// not carry it.
+	norm := func(r string) string { return strings.TrimPrefix(r, MovePrefix) }
+	comps := map[key][]string{}
+	for _, e := range entries {
+		if e.Field == colJobsFed || e.Field == colJobsSLGov {
+			k := key{e.Block, e.Phase, norm(e.Reason)}
+			if !slices.Contains(comps[k], e.Field) {
+				comps[k] = append(comps[k], e.Field)
+			}
+		}
+	}
+	out := map[[2]string]float64{}
+	for _, e := range entries {
+		if e.Field != "JOBS_FIXED" {
+			continue
+		}
+		for _, f := range comps[key{e.Block, e.Phase, norm(e.Reason)}] {
+			out[[2]string{e.Block, f}] += e.Delta
+		}
+	}
+	return out
 }

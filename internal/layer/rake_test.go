@@ -38,3 +38,46 @@ func TestAssignTAZByArea(t *testing.T) {
 		t.Errorf("assigned %q, second share %.2f", assign["b"], second["b"])
 	}
 }
+
+func TestFixedComponentsMatchMoves(t *testing.T) {
+	tab := fixture()
+	copy(tab.Col(colJobsSLGov), tab.Col("JOBS"))
+	st := &stage{t: tab, l: &Ledger{}}
+	e := Entry{Phase: "4a", Reason: "lump X", Source: "s", Confidence: "med"}
+	shares := map[string]float64{"b2": 300}
+	for _, f := range []string{colJobs, colJobsSLGov} {
+		e.Field = f
+		if err := st.l.Move(tab, "b1", shares, e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := st.fixed(shares, e); err != nil {
+		t.Fatal(err)
+	}
+	got := fixedComponents(st.l.Entries)
+	if got[[2]string{"b2", colJobsSLGov}] != 300 {
+		t.Errorf("fixed SLGOV on b2 = %g, want the 300 moved there", got[[2]string{"b2", colJobsSLGov}])
+	}
+}
+
+func TestFixedComponentsOnTheLumpBlock(t *testing.T) {
+	tab := fixture()
+	copy(tab.Col(colJobsSLGov), tab.Col("JOBS"))
+	st := &stage{t: tab, l: &Ledger{}}
+	e := Entry{Phase: "4a", Reason: "lump X", Source: "s", Confidence: "med"}
+	// The lump block keeps 50 for its own school: a fixed 50, not the -650 move-out.
+	shares := map[string]float64{"b1": 50, "b2": 600}
+	for _, f := range []string{colJobs, colJobsSLGov} {
+		e.Field = f
+		if err := st.l.Move(tab, "b1", shares, e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := st.fixed(shares, e); err != nil {
+		t.Fatal(err)
+	}
+	got := fixedComponents(st.l.Entries)
+	if got[[2]string{"b1", colJobsSLGov}] != 50 || got[[2]string{"b2", colJobsSLGov}] != 600 {
+		t.Errorf("fixed SLGOV b1 %g b2 %g, want 50 and 600", got[[2]string{"b1", colJobsSLGov}], got[[2]string{"b2", colJobsSLGov}])
+	}
+}

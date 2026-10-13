@@ -241,6 +241,14 @@ func (r *Run) qa(st *stage, opm *opmTotals) error {
 		seen[id] = true
 	}
 	check("block ids unique", dup)
+	var over error
+	for i, id := range t.IDs {
+		if sum := t.Col(colJobsFed)[i] + t.Col(colJobsSLGov)[i] + t.Col("JOBS_MILITARY")[i] + t.Col("JOBS_NONUI")[i]; sum > t.Col(colJobs)[i]+0.5 {
+			over = fmt.Errorf("block %s: federal + state/local + military + non-UI jobs %.1f exceed JOBS %.1f", id, sum, t.Col(colJobs)[i])
+			break
+		}
+	}
+	check("job components never exceed total JOBS", over)
 	written, err := readRows(r.dirs.Ledger(), ledgerHeader)
 	if err == nil && len(written) != len(st.l.Entries) {
 		err = fmt.Errorf("written ledger has %d rows, the run %d", len(written), len(st.l.Entries))
