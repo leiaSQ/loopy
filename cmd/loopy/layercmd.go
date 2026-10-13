@@ -61,8 +61,9 @@ func layerFiles(data, cfgPath string) (final, points, label string, err error) {
 		return "", "", "", err
 	}
 	d := cfg.Dirs(data)
-	label = fmt.Sprintf("corrected %s block layer (loopy layer: %s %d jobs, PL 94-171 residents, NCES enrollment; corrections in %s)",
-		cfg.Vintage, cfg.LODES.Version, cfg.LODES.Year, d.Ledger())
+	// Short enough for a figure footer: the bottom band also holds the legends.
+	label = fmt.Sprintf("%s Census blocks, %s %d and NCES enrolment, corrected by loopy layer",
+		cfg.Vintage, cfg.LODES.Version, cfg.LODES.Year)
 	return d.FinalCSV(), d.PointsCSV(), label, nil
 }
 

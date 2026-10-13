@@ -548,7 +548,7 @@ func allBlocks(o *mapOpts) []census.Block {
 		return raw
 	}
 	log.Printf("people: corrected layer %s (%d blocks)", final, n)
-	peopleNote["layer"] = "Residents, jobs and students: " + label + "."
+	peopleNote["layer"] = "People: " + label + "."
 	blocksCache["layer"] = bs
 	return bs
 }
