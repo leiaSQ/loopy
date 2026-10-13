@@ -8,6 +8,7 @@ import (
 	"image/color"
 	"log"
 	"math"
+	"os"
 	"slices"
 	"strings"
 	"time"
@@ -43,6 +44,8 @@ type mapOpts struct {
 	compare  string
 	approach float64
 	out      string
+	people   string
+	layerCfg string
 }
 
 func (o *mapOpts) has(layer string) bool { return slices.Contains(o.layers, layer) }
@@ -82,6 +85,8 @@ func defineFigureFlags(fs *flag.FlagSet, o *mapOpts) {
 	fs.StringVar(&o.title, "title", "", "figure title (default: generated)")
 	fs.StringVar(&o.compare, "compare", "route", "loop coverage: which stops count as an alternative to the loop's: route (the rest of the same route) | system (every bus stop)")
 	fs.Float64Var(&o.approach, "approach", 800, "loop times: corridor length either side of the loop whose speed prices the bypass, m")
+	fs.StringVar(&o.people, "people", "layer", "residents and jobs from: layer (the corrected layer built by loopy layer, with students; falls back to raw with a warning when it is not built) | raw (2020 Census + LODES as downloaded)")
+	fs.StringVar(&o.layerCfg, "layer-config", "layer.json", "with -people layer: the layer config naming which vintage's layer to read")
 }
 
 func parseLayers(s string) []string {
@@ -144,7 +149,7 @@ func drawFigure(ctx context.Context, o *mapOpts, rep *loop.Report) error {
 	work := extent.Pad(2 * o.walk)
 
 	net := loadNetworkIn(ctx, o.cm.data, work)
-	blocks := loadBlocksIn(o.cm.data, work)
+	blocks := loadBlocksIn(o, work)
 	if lp != nil && rep == nil {
 		if rep, err = analyzeLoop(o, feed, lp, runs, net, blocks); err != nil {
 			return err
@@ -313,7 +318,7 @@ func drawFigure(ctx context.Context, o *mapOpts, rep *loop.Report) error {
 
 	notes := []string{"Streets © OpenStreetMap contributors (ODbL). Schedule: WMATA GTFS " + feed.Version + "."}
 	if blocks != nil {
-		notes = append(notes, fmt.Sprintf("Residents: 2020 Census (P.L. 94-171) blocks. Jobs: LEHD LODES8 %d, all jobs by workplace.", census.LODESYear))
+		notes = append(notes, peopleNote[o.people])
 	}
 	if len(runs) > 0 {
 		notes = append(notes, "Speeds: WMATA GTFS-RT vehicle positions, polled every 5 s; dwell time included. Generated "+time.Now().Format("2006-01-02")+" by loopy.")
@@ -462,7 +467,11 @@ func (o *mapOpts) extent(f *gtfs.Feed, pats []*gtfs.Pattern, lp *config.Loop) (g
 // otherwise re-read a 140 MB cache for every loop.
 var (
 	netCache    *osm.Network
-	blocksCache []census.Block
+	blocksCache = map[string][]census.Block{} // by people source
+	// peopleNote is the figure credit for each people source actually loaded.
+	peopleNote = map[string]string{
+		"raw": fmt.Sprintf("Residents: 2020 Census (P.L. 94-171) blocks. Jobs: LEHD LODES8 %d, all jobs by workplace.", census.LODESYear),
+	}
 )
 
 func loadNetworkIn(ctx context.Context, data string, bb geo.BBox) *osm.Network {
@@ -486,15 +495,8 @@ func loadNetworkIn(ctx context.Context, data string, bb geo.BBox) *osm.Network {
 	return out
 }
 
-func loadBlocksIn(data string, bb geo.BBox) []census.Block {
-	if blocksCache == nil {
-		var err error
-		if blocksCache, err = census.Load(data, log.Printf); err != nil {
-			log.Printf("no Census layer: %v", err)
-			return nil
-		}
-	}
-	all := blocksCache
+func loadBlocksIn(o *mapOpts, bb geo.BBox) []census.Block {
+	all := allBlocks(o)
 	var out []census.Block
 	for _, b := range all {
 		if bb.Contains(b.Pt) {
@@ -502,6 +504,53 @@ func loadBlocksIn(data string, bb geo.BBox) []census.Block {
 		}
 	}
 	return out
+}
+
+// allBlocks loads the analysis area's blocks once per people source. -people layer
+// overlays the corrected layer on the raw blocks; if it is not built yet, the raw
+// counts are used and o.people says so.
+func allBlocks(o *mapOpts) []census.Block {
+	if o.people != "raw" && o.people != "layer" {
+		log.Printf("-people %q: want layer or raw; using raw", o.people)
+		o.people = "raw"
+	}
+	if bs, ok := blocksCache[o.people]; ok {
+		return bs
+	}
+	raw, ok := blocksCache["raw"]
+	if !ok {
+		var err error
+		if raw, err = census.Load(o.cm.data, log.Printf); err != nil {
+			log.Printf("no Census layer: %v", err)
+			return nil
+		}
+		blocksCache["raw"] = raw
+	}
+	if o.people == "raw" {
+		return raw
+	}
+	final, points, label, err := layerFiles(o.cm.data, o.layerCfg)
+	if err == nil {
+		if _, err = os.Stat(final); err != nil {
+			err = fmt.Errorf("%s is not built (run: loopy layer)", final)
+		}
+	}
+	if err != nil {
+		log.Printf("warning: %v; using raw Census + LODES counts", err)
+		o.people = "raw"
+		return raw
+	}
+	bs := slices.Clone(raw) // the overlay must not change the raw cache
+	n, err := census.ApplyLayer(bs, final, points)
+	if err != nil {
+		log.Printf("warning: corrected layer: %v; using raw Census + LODES counts", err)
+		o.people = "raw"
+		return raw
+	}
+	log.Printf("people: corrected layer %s (%d blocks)", final, n)
+	peopleNote["layer"] = "Residents, jobs and students: " + label + "."
+	blocksCache["layer"] = bs
+	return bs
 }
 
 func drawWalksheds(m *render.Map, o *mapOpts, f *gtfs.Feed, pats []*gtfs.Pattern, net *osm.Network, rep *loop.Report) {

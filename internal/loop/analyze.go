@@ -60,10 +60,14 @@ type Report struct {
 
 	// Walkshed coverage of blocks, counts of residents and jobs.
 	LoopShed, RestShed *walkshed.Result
-	Served             Coverage        // within WalkDist of a loop stop
-	Unique             Coverage        // ... and not within WalkDist of any alternative stop
-	Stranded           Coverage        // ... and not within 2*WalkDist of one either
-	UniqueBlocks       map[string]bool // GEOIDs of the blocks counted in Unique
+	near               geo.BBox
+	walk               *walkshed.Graph
+	walkDist           float64
+
+	Served       Coverage        // within WalkDist of a loop stop
+	Unique       Coverage        // ... and not within WalkDist of any alternative stop
+	Stranded     Coverage        // ... and not within 2*WalkDist of one either
+	UniqueBlocks map[string]bool // GEOIDs of the blocks counted in Unique
 
 	// Rail lists Metrorail stations the loop matters for: an entrance within RailReach
 	// of a loop stop, and either none of the route's other stops within RailReach (Only)
@@ -108,7 +112,7 @@ func (r *Report) DailyBusMinutes(pi int) (float64, bool) {
 	return total, true
 }
 
-type Coverage struct{ Pop, Jobs, Blocks int }
+type Coverage struct{ Pop, Jobs, Stud, Blocks int }
 
 func (c Coverage) Total() int { return c.Pop + c.Jobs }
 
@@ -458,29 +462,70 @@ func (r *Report) coverage(in Inputs) {
 		}
 	}
 
-	r.UniqueBlocks = map[string]bool{}
 	r.LoopShed = in.Walk.Search(snaps(r.LoopStops), in.WalkDist)
 	r.RestShed = in.Walk.Search(snaps(restNear), 2*in.WalkDist)
-	for i := range in.Blocks {
-		b := &in.Blocks[i]
+	r.near, r.walk, r.walkDist = near, in.Walk, in.WalkDist
+	c := r.Count(in.Blocks)
+	r.Served, r.Unique, r.Stranded, r.UniqueBlocks = c.Served, c.Unique, c.Stranded, c.UniqueBlocks
+}
+
+// WalkGraph is the pedestrian graph the walksheds were searched on.
+func (r *Report) WalkGraph() *walkshed.Graph { return r.walk }
+
+// Counts are a block set's coverage by the report's walksheds.
+type Counts struct {
+	Served, Unique, Stranded Coverage
+	UniqueBlocks             map[string]bool
+	ServedBlocks             map[string]bool
+}
+
+// Count measures blocks against the loop's walksheds, so the same loop can be counted
+// with different people layers (raw and corrected). A block's people are counted
+// where they are: at its internal point, or point by point when the corrected layer
+// splits a large block over its buildings. A block counts toward Blocks when any of
+// its points does.
+func (r *Report) Count(blocks []census.Block) Counts {
+	c := Counts{UniqueBlocks: map[string]bool{}, ServedBlocks: map[string]bool{}}
+	if r.LoopShed == nil {
+		return c
+	}
+	for i := range blocks {
+		b := &blocks[i]
 		// Empty blocks (parks, medians) add nothing to the counts but still belong to
 		// the area, or they would show as holes in the outlined exclusive walkshed.
-		if !near.Contains(b.Pt) {
+		if !r.near.Contains(b.Pt) {
 			continue
 		}
-		s, ok := in.Walk.Nearest(b.Pt, 300)
-		if !ok || math.IsInf(r.LoopShed.DistAt(s), 1) {
-			continue
+		var served, unique, stranded bool
+		for _, p := range b.Points() {
+			s, ok := r.walk.Nearest(p.Pt, 300)
+			if !ok || math.IsInf(r.LoopShed.DistAt(s), 1) {
+				continue
+			}
+			add := func(cv *Coverage) { cv.Pop += p.Pop; cv.Jobs += p.Jobs; cv.Stud += p.Stud }
+			add(&c.Served)
+			served = true
+			d := r.RestShed.DistAt(s)
+			if d > r.walkDist {
+				add(&c.Unique)
+				unique = true
+			}
+			if math.IsInf(d, 1) {
+				add(&c.Stranded)
+				stranded = true
+			}
 		}
-		add := func(c *Coverage) { c.Pop += b.Pop; c.Jobs += b.Jobs; c.Blocks++ }
-		add(&r.Served)
-		d := r.RestShed.DistAt(s)
-		if d > in.WalkDist {
-			add(&r.Unique)
-			r.UniqueBlocks[b.GEOID] = true
+		if served {
+			c.Served.Blocks++
+			c.ServedBlocks[b.GEOID] = true
 		}
-		if math.IsInf(d, 1) {
-			add(&r.Stranded)
+		if unique {
+			c.Unique.Blocks++
+			c.UniqueBlocks[b.GEOID] = true
+		}
+		if stranded {
+			c.Stranded.Blocks++
 		}
 	}
+	return c
 }

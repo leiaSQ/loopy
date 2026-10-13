@@ -31,7 +31,7 @@ var diagSectors = []struct{ Col, Key, Label string }{
 	{"JT00_CNS04", "cns04", "CNS04 construction"},
 }
 
-func (r *Run) diagnostics(b *Base) error {
+func (r *Run) diagnostics(b *Base, fp *footprints) error {
 	c := r.Cfg
 	t := b.T
 	ix := b.index()
@@ -219,11 +219,47 @@ func (r *Run) diagnostics(b *Base) error {
 		return err
 	}
 
-	// --- Jobs on blocks without buildings needs footprints.
-	if files, _ := listFiles(r.dirs.Raw(filepath.Join("manual", "footprints"))); len(files) == 0 {
-		md.WriteString("\n## Jobs on blocks without buildings\n\nSkipped: no building footprints in raw/manual/footprints (see outputs/acquire_report.md).\n")
+	// --- Jobs on blocks without buildings: a geocoding anomaly, where OSM's map of the
+	// county is complete enough to tell.
+	var orphans []string
+	if fp == nil {
+		md.WriteString("\n## Jobs on blocks without buildings\n\nSkipped: no building footprints configured (osm_url).\n")
 	} else {
-		md.WriteString("\n## Jobs on blocks without buildings\n\nFootprints are present but not read yet: the format needs inspecting first (rule 5). Phase 6 adds this check.\n")
+		good := r.footprintCoverage(b, fp, &md)
+		per := fp.byBlock()
+		for i, id := range t.IDs {
+			if study(i) && good[id[:5]] && per[id] == nil && t.Col(colJobs)[i] >= 25 {
+				orphans = append(orphans, id)
+			}
+		}
+		sort.SliceStable(orphans, func(a, c int) bool { return t.Get(orphans[a], colJobs) > t.Get(orphans[c], colJobs) })
+		var jobsOn float64
+		for _, id := range orphans {
+			jobsOn += t.Get(id, colJobs)
+		}
+		fmt.Fprintf(&md, "\n## Jobs on blocks without buildings\n\n%d blocks in well-mapped counties have at least 25 jobs and no OSM building, %.0f jobs in all (layer `no_buildings`). Some are real (parks, rail yards, construction sites, a building OSM lacks); others are geocoding anomalies. Phase 6 moves jobs only for rows you approve in block_moves.csv.\n\n| block | jobs | largest sector | nearest named place |\n|---|---|---|---|\n", len(orphans), jobsOn)
+		for k, id := range orphans {
+			if k == 25 {
+				fmt.Fprintf(&md, "\n(%d more in the layer)\n", len(orphans)-25)
+				break
+			}
+			_, near := describe(id)
+			fmt.Fprintf(&md, "| %s | %.0f | %s | %s |\n", id, t.Get(id, colJobs), topSector(t, id), mdEsc(near))
+		}
+		err = g.Layer("no_buildings", "Blocks with jobs and no OSM building", "MULTIPOLYGON",
+			[]Field{{"block_geoid", "TEXT"}, {"JOBS", "REAL"}, {"top_sector", "TEXT"}, {"acres", "REAL"}},
+			func(yield func(Geometry, []any) bool) error {
+				for _, id := range orphans {
+					i, _ := t.Row(id)
+					if !yield(b.Geom[id], []any{id, t.Col(colJobs)[i], topSector(t, id), b.Acres(i)}) {
+						return nil
+					}
+				}
+				return nil
+			})
+		if err != nil {
+			return err
+		}
 	}
 
 	// --- County totals.
@@ -483,6 +519,18 @@ func topN(t *Table, col string, n int, keep func(int) bool) []string {
 		out[k] = t.IDs[i]
 	}
 	return out
+}
+
+// topSector names the block's largest LODES sector.
+func topSector(t *Table, id string) string {
+	best, bv := "", 0.0
+	for k := 1; k <= 20; k++ {
+		col := fmt.Sprintf("JT00_CNS%02d", k)
+		if v := t.Get(id, col); v > bv {
+			best, bv = col[5:], v
+		}
+	}
+	return best
 }
 
 func countIf(n int, f func(int) bool) int {

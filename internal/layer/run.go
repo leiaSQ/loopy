@@ -3,6 +3,7 @@ package layer
 import (
 	"context"
 	"fmt"
+	"os"
 	"path/filepath"
 	"time"
 )
@@ -56,13 +57,55 @@ func (r *Run) Execute(ctx context.Context, n int) error {
 		return err
 	}
 	r.Logf("wrote %s", p)
-	if err := r.diagnostics(b); err != nil {
+	fp, err := r.loadFootprints(ctx, b)
+	if err != nil {
+		return err
+	}
+	if err := r.diagnostics(b, fp); err != nil {
 		return err
 	}
 	if n == 3 {
 		return nil
 	}
-	return fmt.Errorf("phase %d is not built yet (phases 1-3 ran)", n)
+
+	// Phases 4 on change values, all through one ledger, rebuilt from raw every run.
+	st := r.newStage(b)
+	fmt.Fprintf(&st.md, "# Run report\n\nRun %s, config `%s`, phases 4 to %d.\n", r.id, r.Cfg.Path(), n)
+	steps := []struct {
+		n int
+		f func() error
+	}{
+		{4, func() error { return r.schools(st) }},
+		{5, func() error { return r.federal(st, fp) }},
+		{6, func() error { return r.other(st, fp) }},
+		{7, func() error { return r.rake(ctx, st) }},
+		{8, func() error { return r.final(st) }},
+	}
+	for _, s := range steps {
+		if s.n > n {
+			break
+		}
+		if err := s.f(); err != nil {
+			return fmt.Errorf("phase %d: %w", s.n, err)
+		}
+	}
+	if err := st.ledgered(); err != nil {
+		return fmt.Errorf("the ledger does not reconcile: %w", err)
+	}
+	if err := st.l.WriteCSV(r.dirs.Ledger()); err != nil {
+		return err
+	}
+	if err := os.WriteFile(r.dirs.RunReport(), []byte(st.md.String()), 0o644); err != nil {
+		return err
+	}
+	r.Logf("ledger %s (%d rows, reconciled); report %s", r.dirs.Ledger(), len(st.l.Entries), r.dirs.RunReport())
+	if n >= 9 {
+		if err := r.qa(st, st.opm); err != nil {
+			return err
+		}
+		r.Logf("phase 9: %s", r.dirs.QAReport())
+	}
+	return nil
 }
 
 func (r *Run) scaffold() error {

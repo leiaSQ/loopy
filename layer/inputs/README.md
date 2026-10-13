@@ -15,3 +15,5 @@ vintage's block GEOIDs; the rest are keyed by lat/lon and carry over to the next
 | `federal_2025_adjustments.csv` | 5f | Known downsizing or relocation after the LODES year. Applied only when target_year is later than the LODES year. |
 | `non_ui_employers.csv` | 6 | Employers outside unemployment-insurance coverage: international organizations, embassies, Congress and the Capitol complex, railroads. |
 | `validation_employers.csv` | 9 | Known major-employer headcounts to spot-check the final layer against; jobs within radius_m of the point are compared. |
+| `<vintage>/block_moves.csv` | 6 | Moves you approve between blocks: geocoding anomalies, contractor headquarters, population on blocks without housing. field is JOBS or POP; approved must be yes. Phase 6 writes candidates to outputs/diagnostics/; copy the ones you approve here. |
+| `taz_overrides.csv` | 7 | How to treat TAZs Phase 7 flags: action rake (use the computed factor anyway), factor (use the factor given) or skip (leave unraked, the default for flagged TAZs). |

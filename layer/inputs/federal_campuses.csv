@@ -1,1 +1,16 @@
-site_name,agency,lat,lon,sq_ft,known_headcount,headcount_source,confidence
+site_name,agency,lat,lon,location_source,sq_ft,known_headcount,headcount_source,confidence
+Pentagon,Department of Defense,38.871007,-77.055955,"OpenStreetMap r89605 ""The Pentagon"" (largest matching building; check it)",,,,
+NIH Bethesda campus,HHS / National Institutes of Health,39.001883,-77.104489,"OpenStreetMap r20689875 ""NIH Clinical Center"" (largest matching building; check it)",,,,
+Walter Reed National Military Medical Center,Department of Defense,38.998392,-77.093815,"OpenStreetMap w1011330680 ""Walter Reed National MIlitary Medical Center"" (largest matching building; check it)",,,,
+FDA White Oak campus,HHS / Food and Drug Administration,,,,,,,
+Suitland Federal Center,"Commerce / Census Bureau, NOAA",38.847076,-76.930606,"OpenStreetMap r1848492 ""U.S. Census Bureau"" (largest matching building; check it)",,,,
+USPTO Alexandria campus,Commerce / Patent and Trademark Office,38.801199,-77.063845,"OpenStreetMap w44645013 ""USPTO Madison Buildings"" (largest matching building; check it)",,,,
+Fort Belvoir,Department of Defense,,,,,,,
+Joint Base Anacostia-Bolling,Department of Defense,,,,,,,
+Washington Navy Yard,Department of Defense,,,,,,,
+Joint Base Myer-Henderson Hall,Department of Defense,,,,,,,
+NASA Goddard Space Flight Center,NASA,,,,,,,
+NIST Gaithersburg,Commerce / NIST,39.140144,-77.218461,"OpenStreetMap w188805269 ""National Institute of Standards and Technology Visitor's Center"" (largest matching building; check it)",,,,
+Beltsville Agricultural Research Center,USDA,,,,,,,
+St. Elizabeths West campus,Homeland Security,,,,,,,
+Silver Spring Metro Center,Commerce / NOAA,38.992430,-77.030544,"OpenStreetMap w38756860 ""Silver Spring Metro Center 3"" (largest matching building; check it)",,,,

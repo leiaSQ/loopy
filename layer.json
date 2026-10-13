@@ -1,6 +1,7 @@
 {
   "vintage": "2020",
   "tiger_url": "https://www2.census.gov/geo/tiger/TIGER{vintage}/TABBLOCK{yy}/tl_{vintage}_{fips}_tabblock{yy}.zip",
+  "osm_url": "https://download.geofabrik.de/north-america/us/{osmname}-latest.osm.pbf",
   "decennial": {
     "zip_url": "https://www2.census.gov/programs-surveys/decennial/{vintage}/data/01-Redistricting_File--PL_94-171/{statename}/{st}{vintage}.pl.zip",
     "variables_url": "https://api.census.gov/data/{vintage}/dec/pl/variables.json",
@@ -43,17 +44,20 @@
     {
       "fips": "11",
       "abbr": "dc",
-      "name": "District_of_Columbia"
+      "name": "District_of_Columbia",
+      "osm": "district-of-columbia"
     },
     {
       "fips": "24",
       "abbr": "md",
-      "name": "Maryland"
+      "name": "Maryland",
+      "osm": "maryland"
     },
     {
       "fips": "51",
       "abbr": "va",
-      "name": "Virginia"
+      "name": "Virginia",
+      "osm": "virginia"
     }
   ],
   "study_counties": ["11001", "24031", "24033", "51013", "51059", "51107", "51510", "51600", "51610"],
@@ -98,20 +102,36 @@
   "diagnostics": {
     "top_n_blocks": 50,
     "lump_min_jobs": 1500,
-    "large_block_acres": 0
+    "large_block_acres": 40
   },
   "schools": {
     "central_office_share_default": null
   },
   "federal": {
     "usf_per_worker": 200,
-    "replace_lodes_placement": null
+    "replace_lodes_placement": null,
+    "opm_cols": {
+      "agency": "agency_code",
+      "agency_name": "agency",
+      "state": "duty_station_state_abbreviation",
+      "county": "duty_station_county_code",
+      "count": "count",
+      "month": "snapshot_yyyymm"
+    },
+    "iolp_cols": {}
   },
   "raking": {
     "enabled": true,
     "cog_round": "10.1",
     "factor_flag_low": 0.5,
-    "factor_flag_high": 2.0
+    "factor_flag_high": 2.0,
+    "cog_cols": {
+      "taz": "TAZ",
+      "county": "FIPSSTCO",
+      "emp": "EMP{year}",
+      "pop": "POP{year}"
+    },
+    "control_population": false
   },
   "people_served_weights": {
     "POP": 1.0,

@@ -12,9 +12,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -71,9 +73,29 @@ type Block struct {
 	GEOID string
 	Pop   int
 	Jobs  int
+	Stud  int        // enrolled students (corrected layer only)
 	Land  float64    // ALAND20, m²
 	Rings [][]geo.XY // outer and inner rings as the shapefile lists them
 	Pt    geo.XY     // Census internal point: inside the block even when it is concave
+	// Sub, when set, shares the block's people out over points (its buildings, for a
+	// large block in the corrected layer); counts then go point by point. The sub
+	// points' values sum to the block's.
+	Sub []SubPoint
+}
+
+// SubPoint is part of a block's residents, jobs and students at one place.
+type SubPoint struct {
+	Pt              geo.XY
+	Pop, Jobs, Stud int
+}
+
+// Points returns where the block's people are: its sub points, or the block's
+// internal point holding everything.
+func (b *Block) Points() []SubPoint {
+	if len(b.Sub) > 0 {
+		return b.Sub
+	}
+	return []SubPoint{{b.Pt, b.Pop, b.Jobs, b.Stud}}
 }
 
 // Density is residents + jobs per km² of land. Water-only blocks get 0.
@@ -82,6 +104,163 @@ func (b *Block) Density() float64 {
 		return 0
 	}
 	return float64(b.Pop+b.Jobs) / (b.Land / 1e6)
+}
+
+// ApplyLayer replaces residents and jobs with the corrected layer's (loopy layer):
+// finalCSV is processed/blocks_final.csv, pointsCSV processed/allocation_points.csv.
+// Values are rounded to whole people per block, and a split block's whole numbers are
+// shared over its points by largest remainder, so points always sum to the block. It
+// returns how many blocks it changed; blocks the layer lacks keep raw values.
+func ApplyLayer(bs []Block, finalCSV, pointsCSV string) (int, error) {
+	idx := make(map[string]int, len(bs))
+	for i := range bs {
+		idx[bs[i].GEOID] = i
+	}
+	n := 0
+	err := eachCSV(finalCSV, []string{"block_geoid", "POP", "JOBS", "STUDENTS"}, func(v map[string]string) error {
+		i, ok := idx[v["block_geoid"]]
+		if !ok {
+			return nil
+		}
+		b := &bs[i]
+		var err error
+		if b.Pop, err = roundInt(v["POP"]); err != nil {
+			return err
+		}
+		if b.Jobs, err = roundInt(v["JOBS"]); err != nil {
+			return err
+		}
+		if b.Stud, err = roundInt(v["STUDENTS"]); err != nil {
+			return err
+		}
+		b.Sub = nil
+		n++
+		return nil
+	})
+	if err != nil {
+		return 0, err
+	}
+	type w struct {
+		pt        geo.XY
+		pop, jobs float64
+	}
+	byBlock := map[int][]w{}
+	err = eachCSV(pointsCSV, []string{"block_geoid", "lon", "lat", "pop_weight", "jobs_weight"}, func(v map[string]string) error {
+		i, ok := idx[v["block_geoid"]]
+		if !ok {
+			return nil
+		}
+		var f [4]float64
+		for k, c := range []string{"lon", "lat", "pop_weight", "jobs_weight"} {
+			var err error
+			if f[k], err = strconv.ParseFloat(v[c], 64); err != nil {
+				return fmt.Errorf("%s: %s %q: %w", pointsCSV, c, v[c], err)
+			}
+		}
+		byBlock[i] = append(byBlock[i], w{geo.ToUTM(f[0], f[1]), f[2], f[3]})
+		return nil
+	})
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return 0, err
+	}
+	for i, pts := range byBlock {
+		b := &bs[i]
+		pw, jw := make([]float64, len(pts)), make([]float64, len(pts))
+		for k, p := range pts {
+			pw[k], jw[k] = p.pop, p.jobs
+		}
+		pop, jobs := shares(b.Pop, pw), shares(b.Jobs, jw)
+		// Whatever has no building to go to (and all students) stays at the block point.
+		rest := SubPoint{Pt: b.Pt, Pop: b.Pop, Jobs: b.Jobs, Stud: b.Stud}
+		for k, p := range pts {
+			if pop[k] == 0 && jobs[k] == 0 {
+				continue
+			}
+			b.Sub = append(b.Sub, SubPoint{Pt: p.pt, Pop: pop[k], Jobs: jobs[k]})
+			rest.Pop -= pop[k]
+			rest.Jobs -= jobs[k]
+		}
+		if rest.Pop != 0 || rest.Jobs != 0 || rest.Stud != 0 {
+			b.Sub = append(b.Sub, rest)
+		}
+	}
+	return n, nil
+}
+
+// shares splits a whole number over weights by largest remainder; all-zero weights
+// give all zeros (the block point keeps it).
+func shares(total int, w []float64) []int {
+	out := make([]int, len(w))
+	var sum float64
+	for _, x := range w {
+		sum += x
+	}
+	if sum <= 0 || total == 0 {
+		return out
+	}
+	type rem struct {
+		k int
+		r float64
+	}
+	rs := make([]rem, len(w))
+	given := 0
+	for k, x := range w {
+		exact := float64(total) * x / sum
+		out[k] = int(math.Floor(exact))
+		given += out[k]
+		rs[k] = rem{k, exact - math.Floor(exact)}
+	}
+	sort.SliceStable(rs, func(a, b int) bool { return rs[a].r > rs[b].r })
+	for i := 0; given < total; i++ {
+		out[rs[i].k]++
+		given++
+	}
+	return out
+}
+
+func roundInt(s string) (int, error) {
+	f, err := strconv.ParseFloat(s, 64)
+	if err != nil {
+		return 0, err
+	}
+	return int(math.Round(f)), nil
+}
+
+func eachCSV(path string, need []string, fn func(map[string]string) error) error {
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	r := csv.NewReader(bufio.NewReader(f))
+	r.ReuseRecord = true
+	hdr, err := r.Read()
+	if err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
+	hdr = slices.Clone(hdr)
+	idx := make([]int, len(need))
+	for k, n := range need {
+		if idx[k] = slices.Index(hdr, n); idx[k] < 0 {
+			return fmt.Errorf("%s: no %s column", path, n)
+		}
+	}
+	v := make(map[string]string, len(need))
+	for {
+		rec, err := r.Read()
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("%s: %w", path, err)
+		}
+		for k, n := range need {
+			v[n] = rec[idx[k]]
+		}
+		if err := fn(v); err != nil {
+			return err
+		}
+	}
 }
 
 // Load returns every block whose internal point is in osm.Area, cached as gob.

@@ -67,7 +67,7 @@ func loopCmd() *command {
 			}
 			area := loopArea(feed, lp, 3*o.walk+2000)
 			net := loadNetworkIn(ctx, o.cm.data, area)
-			blocks := loadBlocksIn(o.cm.data, area)
+			blocks := loadBlocksIn(o, area)
 			rep, err := analyzeLoop(o, feed, lp, runs, net, blocks)
 			if err != nil {
 				return err
@@ -180,10 +180,14 @@ func printReport(w *os.File, o *mapOpts, f *gtfs.Feed, r *loop.Report, riders fl
 	if o.compare == "system" {
 		alt = "any other bus stop"
 	}
-	fmt.Fprintf(w, "\n   within %.0f m walk of a loop stop (network distance, blocks by internal point):\n", o.walk)
-	fmt.Fprintf(w, "     served           %6d residents %6d jobs  (%d blocks)\n", r.Served.Pop, r.Served.Jobs, r.Served.Blocks)
-	fmt.Fprintf(w, "     only by the loop %6d residents %6d jobs  (not within %.0f m of %s)\n", r.Unique.Pop, r.Unique.Jobs, o.walk, alt)
-	fmt.Fprintf(w, "     stranded         %6d residents %6d jobs  (not within %.0f m either)\n", r.Stranded.Pop, r.Stranded.Jobs, 2*o.walk)
+	how := "2020 Census + LODES as downloaded, blocks by internal point"
+	if o.people == "layer" {
+		how = "corrected layer; large blocks by building"
+	}
+	fmt.Fprintf(w, "\n   within %.0f m walk of a loop stop (network distance; %s):\n", o.walk, how)
+	fmt.Fprintf(w, "     served           %6d residents %6d jobs %6d students  (%d blocks)\n", r.Served.Pop, r.Served.Jobs, r.Served.Stud, r.Served.Blocks)
+	fmt.Fprintf(w, "     only by the loop %6d residents %6d jobs %6d students  (not within %.0f m of %s)\n", r.Unique.Pop, r.Unique.Jobs, r.Unique.Stud, o.walk, alt)
+	fmt.Fprintf(w, "     stranded         %6d residents %6d jobs %6d students  (not within %.0f m either)\n", r.Stranded.Pop, r.Stranded.Jobs, r.Stranded.Stud, 2*o.walk)
 
 	for i, p := range r.Periods {
 		if p.Name != o.period {

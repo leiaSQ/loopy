@@ -84,6 +84,13 @@ func (r *Run) acquire(ctx context.Context) error {
 		if _, err := get("tiger", u, filepath.Base(u), ""); err != nil {
 			return err
 		}
+		if c.OSMURL != "" {
+			kv["osmname"] = s.OSM
+			u := c.Expand(c.OSMURL, kv)
+			if _, err := get("osm", u, filepath.Base(u), "OpenStreetMap extract; buildings are the footprint layer"); err != nil {
+				return err
+			}
+		}
 		u = c.Expand(c.Decennial.ZipURL, kv)
 		p, err := get("decennial", u, filepath.Base(u), "PL 94-171 summary file")
 		if err != nil {
@@ -154,9 +161,8 @@ func (r *Run) acquire(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		if len(files) == 0 {
+		if !hasData(files) {
 			rep.missing = append(rep.missing, m)
-			continue
 		}
 		for _, f := range files {
 			rel, _ := filepath.Rel(r.dirs.Raw(""), f)
@@ -183,11 +189,18 @@ func (r *Run) acquire(ctx context.Context) error {
 	return r.writeAcquireReport(rep, man)
 }
 
-// reuse hard-links (or copies) a file `loopy fetch census` already downloaded, so the
-// half-gigabyte TIGER zips are not fetched twice. It returns where it came from.
+// reuse hard-links (or copies) a file `loopy fetch census` or `loopy fetch osm` already
+// downloaded, so the half-gigabyte TIGER zips and OSM extracts are not fetched twice. It returns where it came from.
 func (r *Run) reuse(dst string) string {
-	src := filepath.Join(r.Data, "census", filepath.Base(dst))
-	if _, err := os.Stat(src); err != nil {
+	src := ""
+	for _, d := range []string{"census", "osm"} {
+		p := filepath.Join(r.Data, d, filepath.Base(dst))
+		if _, err := os.Stat(p); err == nil {
+			src = p
+			break
+		}
+	}
+	if src == "" {
 		return ""
 	}
 	if err := os.Link(src, dst); err == nil {
@@ -369,27 +382,20 @@ var manualSources = []manualSource{
 	{Name: "MWCOG Round 10.1 Cooperative Forecast by TAZ, with TAZ geometry", Dir: "cog_taz", NeededBy: "3 (county totals), 7 (control totals)",
 		Steps: []string{
 			"Open https://gis.mwcog.org and search the Regional Transportation Data Clearinghouse for \"Cooperative Forecast\" Round 10.1 by TAZ.",
-			"Download the TAZ-level forecast table (employment and population by forecast year) and the matching TAZ boundary layer (shapefile zip or GeoPackage).",
-			"Put both files, unrenamed, in the directory below. If the round number on the site is newer than 10.1, stop and say so: raking.cog_round must match.",
+			"Download the TAZ layer with the forecast totals (a File Geodatabase zip; employment and population by forecast year on each TAZ polygon).",
+			"Put the file, unrenamed, in the directory below. If the round number on the site is newer than 10.1, stop and say so: raking.cog_round must match. Reading it needs GDAL's ogr2ogr on PATH.",
 		}},
 	{Name: "OPM Federal Workforce Data, employment by agency and duty station", Dir: "opm_fwd", NeededBy: "5 (federal totals), 9 (QA)",
 		Steps: []string{
 			"Open https://data.opm.gov, then Get Data > Data Downloads.",
-			"Download the monthly employment file for the month matching target_year (for 2023, a 2023 month; record which one, since Phase 5 writes it to the ledger).",
-			"Check its layout lists agency and duty-station (county or locality) fields; if not, use Explore Data > Table Builder to export agency x duty-station county counts as CSV instead.",
-			"Put the file(s) in the directory below.",
+			"Download the monthly employment file (pipe-delimited .txt) for a month in target_year; Phase 5 records which month in the ledger.",
+			"Put the file in the directory below. Its column names are in the config (federal.opm_cols).",
 		}},
 	{Name: "GSA Inventory of Owned and Leased Properties (IOLP)", Dir: "gsa_iolp", NeededBy: "3 (federal placement test), 5 (federal buildings)",
 		Steps: []string{
-			"Search gsa.gov for \"Inventory of Owned and Leased Properties\" and open the IOLP page.",
-			"Use its data download (Excel) for both owned buildings and leased spaces; they carry address, coordinates, rentable square feet and owned/leased.",
-			"Put the files in the directory below.",
-		}},
-	{Name: "Building footprints (county GIS with heights/levels, else Microsoft US Building Footprints)", Dir: "footprints", NeededBy: "3 (jobs on blocks without buildings), 6 (large-block split); optional",
-		Steps: []string{
-			"Preferred: each county's open-data building footprints with height or levels (DC, Montgomery, Prince George's, Arlington, Fairfax, Loudoun, Alexandria, Fairfax city, Falls Church).",
-			"Fallback: Microsoft US Building Footprints for DC, MD and VA (GeoJSON, several hundred MB each; mind the poller's bandwidth).",
-			"Put the files in the directory below, one per source. Without them, Phase 3 skips the footprint check and Phase 6 skips the large-block split, and both say so.",
+			"Open https://catalog.data.gov/dataset/inventory-of-owned-and-leased-properties-iolp.",
+			"Download the two XLSX resources, \"IOLP Buildings\" and \"IOLP Leases\" (they carry coordinates, rentable square feet and owned/leased). The XML resource is only a metadata record, with no properties in it.",
+			"Put both files in the directory below. If the catalog's links fail, the IOLP map at https://d2d.gsa.gov offers the same data as a CSV export.",
 		}},
 }
 
@@ -485,6 +491,17 @@ func sha256File(path string) (string, error) {
 		return "", err
 	}
 	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// hasData reports whether a manual directory holds more than metadata records (the
+// IOLP catalog's .xml is ISO 19139 metadata, easy to download by mistake).
+func hasData(files []string) bool {
+	for _, f := range files {
+		if !strings.EqualFold(filepath.Ext(f), ".xml") {
+			return true
+		}
+	}
+	return false
 }
 
 // listFiles lists regular files under dir, skipping partial downloads.

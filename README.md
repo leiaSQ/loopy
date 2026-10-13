@@ -17,6 +17,8 @@ contrib/poll-when-keyed.sh &        # or install contrib/loopy-poll.service
 ./loopy fetch osm                   # streets and paths (~670 MB, rate-capped)
 ./loopy fetch census                # 2020 blocks + LODES jobs (~440 MB)
 ./loopy fetch rail                  # Metrorail stations, to spot transfer loops
+./loopy fetch layer                 # sources for the corrected people layer (see below)
+./loopy layer                       # build it: residents + jobs + students by block
 
 ./loopy routes -write               # find frequent routes with loops -> loopy.json
 ./loopy speed -group frequent-loops # observed vs scheduled speed, per pattern
@@ -37,11 +39,27 @@ Everything goes under `data/` (`-data` to move it). The API key lives outside th
 | speeds | `internal/speed` | pings placed on the shape monotonically (the earliest close pass ahead), so loops and out-and-backs match the right pass; speeds include dwell |
 | walking | `internal/walkshed` | OSM pedestrian graph, multi-source Dijkstra; walksheds are reached street segments, not polygons |
 | people | `internal/census` | TIGER 2020 blocks (POP20) + LODES8 WAC jobs; a block counts when its internal point is within the walk distance |
+| corrected people | `internal/layer` | `loopy layer`: LODES and Census corrected per `LODES_CORRECTIONS_PLAN.md`, every change in a ledger; `loop` and `map` use it by default (`-people raw` for the old counts), and count its large blocks building by building |
 | cost/benefit | `internal/loop/analyze.go` | loop time vs bypass at each run's own corridor speed; residents/jobs only the loop serves; Metro stations only the loop reaches |
 | figures | `internal/render` | tdewolff/canvas to PDF/SVG/PNG; every layer optional |
 
 Everything is projected to UTM 18N (metres) on input; there is no cgo dependency besides
 an optional zlib speedup in the OSM reader (`CGO_ENABLED=0` works).
+
+## Corrected people layer
+
+`loopy layer` builds residents, jobs and students per 2020 block from raw downloads,
+in nine phases (`loopy -h layer`). Everything that changes with a data release is in
+`layer.json`; for Census 2030 / LODES9, copy it, change the vintage and source fields,
+and run the same commands with `-layer-config`. Numbers the pipeline cannot download
+come only from the hand-edited CSVs in `layer/inputs/` (each with source and confidence),
+and every change to a block lands in `adjustment_ledger.csv`; the build checks that the
+final table equals raw plus the ledger. Three sources need a browser (MWCOG forecast,
+OPM workforce file, GSA IOLP); `data/layer/<vintage>/outputs/acquire_report.md` says
+where to put them. Reading the COG geodatabase needs GDAL's `ogr2ogr`.
+
+Reports: `outputs/diagnostics/summary.md` (phase 3), `outputs/run_report.md` (phases
+4-8), `outputs/qa/QA_REPORT.md` and `outputs/qa/served_before_after.md`.
 
 ## Checks
 
@@ -58,7 +76,8 @@ report (about every 8 s), which bounds how fine speed bins can usefully be.
 ## Known limits
 
 - One-way streets and turn restrictions are not modelled in the bypass route.
-- Block coverage uses each block's internal point; large suburban blocks are all-or-nothing.
+- Block coverage uses each block's internal point; large suburban blocks are all-or-nothing
+  unless the corrected layer is built, which splits blocks over 40 acres by OSM building.
 - Transfer value is flagged (Metrorail within 250 m) but not quantified; loop time at a
   station can include a scheduled hold.
 - No stop-level ridership: riders boarding inside the loop are not weighed (`-riders`

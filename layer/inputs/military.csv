@@ -1,1 +1,9 @@
-installation,lat,lon,active_duty_headcount,source,confidence
+installation,lat,lon,location_source,active_duty_headcount,source,confidence
+Pentagon,38.871007,-77.055955,"OpenStreetMap r89605 ""The Pentagon"" (largest matching building; check it)",,,
+Fort Belvoir,,,,,,
+Joint Base Anacostia-Bolling,,,,,,
+Washington Navy Yard,,,,,,
+Walter Reed National Military Medical Center,38.998392,-77.093815,"OpenStreetMap w1011330680 ""Walter Reed National MIlitary Medical Center"" (largest matching building; check it)",,,
+Joint Base Andrews,,,,,,
+Joint Base Myer-Henderson Hall,,,,,,
+Fort Lesley J. McNair,,,,,,

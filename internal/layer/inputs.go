@@ -33,19 +33,19 @@ var Inputs = []Input{
 		Header: []string{"ipeds_unitid", "campus_name", "lat", "lon", "share_staff", "share_enrollment", "source", "confidence"},
 		Doc:    "Campuses of institutions IPEDS reports as one unit (NOVA, Montgomery College, GMU, UDC...). Shares per unitid must sum to 1; take them from the institution's campus fact sheets."},
 	{Name: "federal_campuses.csv", Phase: "5b",
-		Header: []string{"site_name", "agency", "lat", "lon", "sq_ft", "known_headcount", "headcount_source", "confidence"},
+		Header: []string{"site_name", "agency", "lat", "lon", "location_source", "sq_ft", "known_headcount", "headcount_source", "confidence"},
 		Doc:    "Agency-owned federal sites missing from GSA IOLP (Pentagon, NIH Bethesda, ...). Fill or verify sq_ft and known_headcount."},
 	{Name: "excluded_federal.csv", Phase: "5d",
-		Header: []string{"site_name", "agency", "lat", "lon", "headcount", "source", "confidence"},
+		Header: []string{"site_name", "agency", "lat", "lon", "location_source", "headcount", "source", "confidence"},
 		Doc:    "Federal employers OPM's data leaves out (intelligence agencies, Federal Reserve Board, courts, USPS...). Headcounts are yours to supply."},
 	{Name: "military.csv", Phase: "5e",
-		Header: []string{"installation", "lat", "lon", "active_duty_headcount", "source", "confidence"},
+		Header: []string{"installation", "lat", "lon", "location_source", "active_duty_headcount", "source", "confidence"},
 		Doc:    "Active-duty military by installation; not in LODES."},
 	{Name: "federal_2025_adjustments.csv", Phase: "5f",
 		Header: []string{"site_name", "agency", "lat", "lon", "headcount_delta", "effective_date", "source", "confidence"},
 		Doc:    "Known downsizing or relocation after the LODES year. Applied only when target_year is later than the LODES year."},
 	{Name: "non_ui_employers.csv", Phase: "6",
-		Header: []string{"site_name", "category", "lat", "lon", "headcount", "source", "confidence"},
+		Header: []string{"site_name", "category", "lat", "lon", "location_source", "headcount", "source", "confidence"},
 		Doc:    "Employers outside unemployment-insurance coverage: international organizations, embassies, Congress and the Capitol complex, railroads."},
 	{Name: "validation_employers.csv", Phase: "9",
 		Header: []string{"employer_name", "lat", "lon", "radius_m", "known_headcount", "source", "confidence"},
@@ -78,6 +78,19 @@ func (c *Config) EnsureInputs(dir string, logf func(string, ...any)) error {
 	for _, in := range Inputs {
 		p := c.InputPath(dir, in)
 		if _, err := os.Stat(p); err == nil {
+			// A file with only a header from an older version gets the new header; one
+			// with rows is the user's and is never rewritten.
+			rows, err := readRows(p, nil)
+			if err != nil || len(rows) > 0 {
+				continue
+			}
+			if hdr, _ := readHeader(p); slices.Equal(hdr, in.Header) {
+				continue
+			}
+			if err := writeCSV(p, in.Header, nil); err != nil {
+				return err
+			}
+			logf("updated the header of %s (it had no rows)", p)
 			continue
 		}
 		if err := writeCSV(p, in.Header, nil); err != nil {
@@ -164,6 +177,15 @@ func readRows(path string, need []string) ([]Row, error) {
 			out = append(out, row)
 		}
 	}
+}
+
+func readHeader(path string) ([]string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	return csv.NewReader(f).Read()
 }
 
 // writeCSV writes header + rows atomically.

@@ -26,7 +26,10 @@ type Config struct {
 	// TIGER field suffix (GEOID20, POP20, ...), and data/layer/<Vintage> holds the run.
 	Vintage string `json:"vintage"`
 	// TigerURL is the per-state tabulation-block shapefile; see Expand for placeholders.
-	TigerURL      string    `json:"tiger_url"`
+	TigerURL string `json:"tiger_url"`
+	// OSMURL is the per-state OpenStreetMap extract; its buildings are the footprint
+	// layer (Phases 3 and 6). loopy fetch osm downloads the same files.
+	OSMURL        string    `json:"osm_url"`
 	Decennial     Decennial `json:"decennial"`
 	LODES         LODES     `json:"lodes"`
 	States        []State   `json:"states"`
@@ -87,6 +90,7 @@ type State struct {
 	FIPS string `json:"fips"`
 	Abbr string `json:"abbr"`
 	Name string `json:"name"` // as in Census directory names: "District_of_Columbia"
+	OSM  string `json:"osm"`  // Geofabrik extract name: "district-of-columbia"
 }
 
 // Education sources. The Urban Institute Education Data API mirrors NCES CCD and
@@ -136,6 +140,14 @@ type Federal struct {
 	// ReplaceLODESPlacement is decided at checkpoint 5a; nil means not decided yet,
 	// and federal placement is left as LODES has it.
 	ReplaceLODESPlacement *bool `json:"replace_lodes_placement"`
+	// OPMCols names the Federal Workforce Data employment file's columns. Keys:
+	// agency (code), agency_name, state (abbreviation), county (3-digit code), count,
+	// month (snapshot yyyymm).
+	OPMCols map[string]string `json:"opm_cols"`
+	// IOLPCols names the GSA IOLP columns once the file has been inspected. Keys: name,
+	// lat, lon, sqft; optional agency, owned_leased. Empty means not mapped yet: Phase 5
+	// then lists the file's columns and uses only federal_campuses.csv.
+	IOLPCols map[string]string `json:"iolp_cols"`
 }
 
 type Raking struct {
@@ -143,6 +155,12 @@ type Raking struct {
 	COGRound       string  `json:"cog_round"`
 	FactorFlagLow  float64 `json:"factor_flag_low"`
 	FactorFlagHigh float64 `json:"factor_flag_high"`
+	// COGCols names the forecast layer's fields; {year} is a forecast year. Keys: taz,
+	// county (5-digit FIPS), emp, pop.
+	COGCols map[string]string `json:"cog_cols"`
+	// ControlPopulation also rakes POP to COG (the plan's optional step). Off by
+	// default: 2020 block population is a count, not a forecast.
+	ControlPopulation bool `json:"control_population"`
 }
 
 type Presence struct {
@@ -199,8 +217,8 @@ func (c *Config) validate() error {
 		bad("decennial: zip_url, variables_url, segments, segment_header, block_sumlev and vars are required")
 	}
 	for _, s := range c.States {
-		if s.Name == "" {
-			bad("states: %s needs its Census directory name", s.Abbr)
+		if s.Name == "" || (c.OSMURL != "" && s.OSM == "") {
+			bad("states: %s needs its Census directory name and OSM extract name", s.Abbr)
 		}
 	}
 	e := c.Education
@@ -240,7 +258,7 @@ func (c *Config) validate() error {
 			bad("%v", err)
 		}
 	}
-	for _, t := range []string{c.TigerURL, c.LODES.WACURL, c.LODES.XwalkURL, d.ZipURL, d.VariablesURL, e.PSSURL, e.IPEDSDistanceURL} {
+	for _, t := range []string{c.TigerURL, c.OSMURL, c.LODES.WACURL, c.LODES.XwalkURL, d.ZipURL, d.VariablesURL, e.PSSURL, e.IPEDSDistanceURL} {
 		if _, err := c.expand(t, nil); err != nil {
 			bad("%v", err)
 		}
@@ -260,7 +278,8 @@ func (c *Config) Hash() string { return c.hash }
 func (c *Config) Path() string { return c.path }
 
 // Expand fills a URL template. Placeholders: {vintage} {yy} {version} {year} (LODES
-// year) {ccd_year} {ipeds_year}, and per call {fips} {st} {statename} {jt} {grade}. A placeholder left unfilled is an error.
+// year) {ccd_year} {ipeds_year}, and per call {fips} {st} {statename} {osmname} {jt}
+// {grade}. A placeholder left unfilled is an error.
 func (c *Config) Expand(tmpl string, kv map[string]string) string {
 	s, err := c.expand(tmpl, kv)
 	if err != nil {
@@ -277,7 +296,7 @@ func (c *Config) expand(tmpl string, kv map[string]string) (string, error) {
 		"year":     fmt.Sprint(c.LODES.Year),
 		"ccd_year": fmt.Sprint(c.Education.CCDYear), "ipeds_year": fmt.Sprint(c.Education.IPEDSYear),
 		// Per-file values; a nil kv (validation) only checks the names are known.
-		"fips": "00", "st": "xx", "jt": "JT00", "statename": "X", "grade": "grade-1",
+		"fips": "00", "st": "xx", "jt": "JT00", "statename": "X", "osmname": "x", "grade": "grade-1",
 	}
 	maps.Copy(vals, kv)
 	var missing []string
