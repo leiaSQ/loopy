@@ -102,6 +102,12 @@ func (c *Config) EnsureInputs(dir string, logf func(string, ...any)) error {
 	b.WriteString("# Layer inputs\n\nUser-edited CSVs read by `loopy layer`. Written by `loopy layer -phase 1` with headers only;\n")
 	b.WriteString("the pipeline seeds names and locations where the plan says to, but never numbers. Every row needs\n")
 	b.WriteString("`source` and `confidence` (high|med|low). Files in a vintage subdirectory are keyed by that\nvintage's block GEOIDs; the rest are keyed by lat/lon and carry over to the next Census.\n\n")
+	b.WriteString("## Locations\n\nRows the pipeline seeds get lat/lon from OpenStreetMap, read from the same extracts as `loopy fetch osm`:\n\n")
+	b.WriteString("- Campuses and bases (NIH, Fort Belvoir, Goddard, Joint Base Andrews...) are located at the centroid of the OSM outline with exactly that name, mapped as landuse, military, amenity, office or government areas (multipolygon or boundary relations included). A campus spans many blocks: the Phase 5 placement test counts every block inside the outline as on the campus, while a headcount you enter goes to the block holding the centroid.\n")
+	b.WriteString("- Single-building sites (courthouses, headquarters) are located at the largest OSM building whose name contains the site's name.\n")
+	b.WriteString("- Either way the match must lie in the expected county. `location_source` cites the OSM element (w = way, r = relation) so it can be checked at openstreetmap.org/way/ID or /relation/ID.\n")
+	b.WriteString("- Blank lat/lon means OSM had no match: fill it by hand. Each run also fills blank lat/lon of seeded names in files you have already edited, and never changes a location you entered.\n\n")
+	b.WriteString("The pipeline never seeds a number: headcounts, square feet and shares are yours, each with its source and confidence.\n\n")
 	b.WriteString("| file | phase | what |\n|---|---|---|\n")
 	for _, in := range Inputs {
 		name := in.Name
@@ -186,6 +192,28 @@ func readHeader(path string) ([]string, error) {
 	}
 	defer f.Close()
 	return csv.NewReader(f).Read()
+}
+
+// readCSVRecords reads a CSV whole, header first, every row padded to the header's
+// width so cells can be filled in place.
+func readCSVRecords(path string) ([][]string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	r := csv.NewReader(f)
+	r.FieldsPerRecord = -1
+	recs, err := r.ReadAll()
+	if err != nil || len(recs) == 0 {
+		return recs, err
+	}
+	for i := range recs {
+		for len(recs[i]) < len(recs[0]) {
+			recs[i] = append(recs[i], "")
+		}
+	}
+	return recs, nil
 }
 
 // writeCSV writes header + rows atomically.

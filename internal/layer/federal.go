@@ -6,7 +6,9 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -138,150 +140,224 @@ func (r *Run) loadOPM() (*opmTotals, error) {
 // building with a matching name in the expected county; otherwise lat/lon stay blank.
 type seed struct {
 	name, agency, county string
-	osm                  []string // name fragments to look for
+	osm                  []string // building name fragments to look for
+	area                 []string // exact names of a campus or base outline, tried first
 }
 
 var federalCampusSeeds = []seed{
-	{"Pentagon", "Department of Defense", "51013", []string{"The Pentagon"}},
-	{"NIH Bethesda campus", "HHS / National Institutes of Health", "24031", []string{"Clinical Center"}},
-	{"Walter Reed National Military Medical Center", "Department of Defense", "24031", []string{"Walter Reed National Military Medical Center"}},
-	{"FDA White Oak campus", "HHS / Food and Drug Administration", "24031", []string{"Food and Drug Administration"}},
-	{"Suitland Federal Center", "Commerce / Census Bureau, NOAA", "24033", []string{"Census Bureau", "Suitland Federal Center"}},
-	{"USPTO Alexandria campus", "Commerce / Patent and Trademark Office", "51510", []string{"Patent and Trademark", "Madison Building"}},
-	{"Fort Belvoir", "Department of Defense", "51059", nil},
-	{"Joint Base Anacostia-Bolling", "Department of Defense", "11001", nil},
-	{"Washington Navy Yard", "Department of Defense", "11001", nil},
-	{"Joint Base Myer-Henderson Hall", "Department of Defense", "51013", nil},
-	{"NASA Goddard Space Flight Center", "NASA", "24033", []string{"Goddard Space Flight Center"}},
-	{"NIST Gaithersburg", "Commerce / NIST", "24031", []string{"National Institute of Standards"}},
-	{"Beltsville Agricultural Research Center", "USDA", "24033", nil},
-	{"St. Elizabeths West campus", "Homeland Security", "11001", []string{"St. Elizabeths", "Coast Guard Headquarters"}},
-	{"Silver Spring Metro Center", "Commerce / NOAA", "24031", []string{"Silver Spring Metro Center"}},
+	{"Pentagon", "Department of Defense", "51013", []string{"The Pentagon"}, []string{"The Pentagon"}},
+	{"NIH Bethesda campus", "HHS / National Institutes of Health", "24031", []string{"Clinical Center"}, []string{"National Institutes of Health"}},
+	{"Walter Reed National Military Medical Center", "Department of Defense", "24031", []string{"Walter Reed National Military Medical Center"}, []string{"Walter Reed National Military Medical Center", "Naval Support Activity Bethesda"}},
+	{"FDA White Oak campus", "HHS / Food and Drug Administration", "24031", []string{"Food and Drug Administration"}, []string{"FDA White Oak Campus", "Federal Research Center"}},
+	{"Suitland Federal Center", "Commerce / Census Bureau, NOAA", "24033", []string{"Census Bureau", "Suitland Federal Center"}, nil},
+	{"USPTO Alexandria campus", "Commerce / Patent and Trademark Office", "51510", []string{"Patent and Trademark", "Madison Building"}, nil},
+	{"Fort Belvoir", "Department of Defense", "51059", nil, []string{"Fort Belvoir"}},
+	{"Joint Base Anacostia-Bolling", "Department of Defense", "11001", nil, []string{"Joint Base Anacostia-Bolling"}},
+	{"Washington Navy Yard", "Department of Defense", "11001", nil, []string{"Washington Navy Yard"}},
+	{"Joint Base Myer-Henderson Hall", "Department of Defense", "51013", nil, []string{"Joint Base Myer-Henderson Hall"}},
+	{"NASA Goddard Space Flight Center", "NASA", "24033", []string{"Goddard Space Flight Center"}, []string{"Goddard Space Flight Center"}},
+	{"NIST Gaithersburg", "Commerce / NIST", "24031", []string{"National Institute of Standards"}, []string{"National Institute of Standards and Technology"}},
+	{"Beltsville Agricultural Research Center", "USDA", "24033", nil, []string{"Beltsville Agricultural Research Center"}},
+	{"St. Elizabeths West campus", "Homeland Security", "11001", []string{"St. Elizabeths", "Coast Guard Headquarters"}, []string{"St. Elizabeth's Campus West"}},
+	{"Silver Spring Metro Center", "Commerce / NOAA", "24031", []string{"Silver Spring Metro Center"}, nil},
 }
 
 var excludedFederalSeeds = []seed{
-	{"NGA Campus East", "National Geospatial-Intelligence Agency", "51059", []string{"National Geospatial"}},
-	{"CIA Langley", "Central Intelligence Agency", "51059", []string{"Central Intelligence Agency", "Original Headquarters Building"}},
-	{"DIA headquarters (JBAB)", "Defense Intelligence Agency", "11001", []string{"Defense Intelligence"}},
-	{"FBI headquarters (J. Edgar Hoover Building)", "Federal Bureau of Investigation", "11001", []string{"J. Edgar Hoover"}},
-	{"FBI Washington Field Office", "Federal Bureau of Investigation", "11001", []string{"FBI Washington Field Office", "Federal Bureau of Investigation Washington Field Office"}},
-	{"Secret Service headquarters", "U.S. Secret Service", "11001", []string{"Secret Service"}},
-	{"ATF headquarters", "Bureau of Alcohol, Tobacco, Firearms and Explosives", "11001", []string{"Alcohol, Tobacco"}},
-	{"DEA headquarters", "Drug Enforcement Administration", "51013", []string{"Drug Enforcement"}},
-	{"ODNI Liberty Crossing", "Office of the Director of National Intelligence", "51059", []string{"Liberty Crossing"}},
-	{"Federal Reserve Board (Eccles Building)", "Federal Reserve Board", "11001", []string{"Eccles"}},
-	{"Supreme Court", "Judicial Branch", "11001", []string{"Supreme Court of the United States", "Supreme Court Building"}},
-	{"E. Barrett Prettyman Courthouse", "Judicial Branch", "11001", []string{"Prettyman"}},
-	{"Thurgood Marshall Federal Judiciary Building", "Judicial Branch", "11001", []string{"Thurgood Marshall"}},
-	{"Albert V. Bryan Courthouse", "Judicial Branch", "51510", []string{"Albert V. Bryan"}},
-	{"U.S. Courthouse Greenbelt", "Judicial Branch", "24033", nil},
-	{"White House Office (Eisenhower Executive Office Building)", "Executive Office of the President", "11001", []string{"Eisenhower Executive Office"}},
-	{"USPS headquarters (L'Enfant Plaza)", "U.S. Postal Service", "11001", []string{"Postal Service"}},
-	{"USPS Curseen-Morris processing and distribution center", "U.S. Postal Service", "11001", []string{"Curseen"}},
-	{"USPS Southern Maryland processing and distribution center", "U.S. Postal Service", "24033", nil},
-	{"USPS Northern Virginia processing and distribution center", "U.S. Postal Service", "51059", nil},
+	{"NGA Campus East", "National Geospatial-Intelligence Agency", "51059", []string{"National Geospatial"}, []string{"National Geospatial-Intelligence Agency", "Fort Belvoir North Area"}},
+	{"CIA Langley", "Central Intelligence Agency", "51059", []string{"Central Intelligence Agency", "Original Headquarters Building"}, nil},
+	{"DIA headquarters (JBAB)", "Defense Intelligence Agency", "11001", []string{"Defense Intelligence"}, nil},
+	{"FBI headquarters (J. Edgar Hoover Building)", "Federal Bureau of Investigation", "11001", []string{"J. Edgar Hoover"}, nil},
+	{"FBI Washington Field Office", "Federal Bureau of Investigation", "11001", []string{"FBI Washington Field Office", "Federal Bureau of Investigation Washington Field Office"}, nil},
+	{"Secret Service headquarters", "U.S. Secret Service", "11001", []string{"Secret Service"}, nil},
+	{"ATF headquarters", "Bureau of Alcohol, Tobacco, Firearms and Explosives", "11001", []string{"Alcohol, Tobacco"}, nil},
+	{"DEA headquarters", "Drug Enforcement Administration", "51013", []string{"Drug Enforcement"}, nil},
+	{"ODNI Liberty Crossing", "Office of the Director of National Intelligence", "51059", []string{"Liberty Crossing"}, nil},
+	{"Federal Reserve Board (Eccles Building)", "Federal Reserve Board", "11001", []string{"Eccles"}, nil},
+	{"Supreme Court", "Judicial Branch", "11001", []string{"Supreme Court of the United States", "Supreme Court Building"}, nil},
+	{"E. Barrett Prettyman Courthouse", "Judicial Branch", "11001", []string{"Prettyman"}, nil},
+	{"Thurgood Marshall Federal Judiciary Building", "Judicial Branch", "11001", []string{"Thurgood Marshall"}, nil},
+	{"Albert V. Bryan Courthouse", "Judicial Branch", "51510", []string{"Albert V. Bryan"}, nil},
+	{"U.S. Courthouse Greenbelt", "Judicial Branch", "24033", nil, nil},
+	{"White House Office (Eisenhower Executive Office Building)", "Executive Office of the President", "11001", []string{"Eisenhower Executive Office"}, nil},
+	{"USPS headquarters (L'Enfant Plaza)", "U.S. Postal Service", "11001", []string{"Postal Service"}, nil},
+	{"USPS Curseen-Morris processing and distribution center", "U.S. Postal Service", "11001", []string{"Curseen"}, nil},
+	{"USPS Southern Maryland processing and distribution center", "U.S. Postal Service", "24033", nil, nil},
+	{"USPS Northern Virginia processing and distribution center", "U.S. Postal Service", "51059", nil, nil},
 	// OPM reports Defense Department civilians with a redacted duty station, so they
 	// cannot be placed from OPM and LODES appears to lack them (Phase 5 report).
-	{"Pentagon (DoD civilians)", "Department of Defense civilians", "51013", []string{"The Pentagon"}},
-	{"Mark Center (DoD civilians)", "Department of Defense civilians", "51510", []string{"Mark Center Building", "Washington Headquarters Services"}},
-	{"Fort Belvoir (DoD civilians)", "Department of Defense civilians", "51059", nil},
-	{"Washington Navy Yard (DoD civilians)", "Department of Defense civilians", "11001", nil},
-	{"Joint Base Anacostia-Bolling (DoD civilians)", "Department of Defense civilians", "11001", nil},
-	{"Walter Reed NMMC (DoD civilians)", "Department of Defense civilians", "24031", []string{"Walter Reed National Military Medical Center"}},
-	{"Joint Base Andrews (DoD civilians)", "Department of Defense civilians", "24033", nil},
-	{"Joint Base Myer-Henderson Hall (DoD civilians)", "Department of Defense civilians", "51013", nil},
+	{"Pentagon (DoD civilians)", "Department of Defense civilians", "51013", []string{"The Pentagon"}, []string{"The Pentagon"}},
+	{"Mark Center (DoD civilians)", "Department of Defense civilians", "51510", []string{"Mark Center Building", "Washington Headquarters Services"}, nil},
+	{"Fort Belvoir (DoD civilians)", "Department of Defense civilians", "51059", nil, []string{"Fort Belvoir"}},
+	{"Washington Navy Yard (DoD civilians)", "Department of Defense civilians", "11001", nil, []string{"Washington Navy Yard"}},
+	{"Joint Base Anacostia-Bolling (DoD civilians)", "Department of Defense civilians", "11001", nil, []string{"Joint Base Anacostia-Bolling"}},
+	{"Walter Reed NMMC (DoD civilians)", "Department of Defense civilians", "24031", []string{"Walter Reed National Military Medical Center"}, []string{"Walter Reed National Military Medical Center", "Naval Support Activity Bethesda"}},
+	{"Joint Base Andrews (DoD civilians)", "Department of Defense civilians", "24033", nil, []string{"Joint Base Andrews"}},
+	{"Joint Base Myer-Henderson Hall (DoD civilians)", "Department of Defense civilians", "51013", nil, []string{"Joint Base Myer-Henderson Hall"}},
 }
 
 var militarySeeds = []seed{
-	{"Pentagon", "", "51013", []string{"The Pentagon"}},
-	{"Fort Belvoir", "", "51059", nil},
-	{"Joint Base Anacostia-Bolling", "", "11001", nil},
-	{"Washington Navy Yard", "", "11001", nil},
-	{"Walter Reed National Military Medical Center", "", "24031", []string{"Walter Reed National Military Medical Center"}},
-	{"Joint Base Andrews", "", "24033", nil},
-	{"Joint Base Myer-Henderson Hall", "", "51013", nil},
-	{"Fort Lesley J. McNair", "", "11001", nil},
+	{"Pentagon", "", "51013", []string{"The Pentagon"}, []string{"The Pentagon"}},
+	{"Fort Belvoir", "", "51059", nil, []string{"Fort Belvoir"}},
+	{"Joint Base Anacostia-Bolling", "", "11001", nil, []string{"Joint Base Anacostia-Bolling"}},
+	{"Washington Navy Yard", "", "11001", nil, []string{"Washington Navy Yard"}},
+	{"Walter Reed National Military Medical Center", "", "24031", []string{"Walter Reed National Military Medical Center"}, []string{"Walter Reed National Military Medical Center", "Naval Support Activity Bethesda"}},
+	{"Joint Base Andrews", "", "24033", nil, []string{"Joint Base Andrews"}},
+	{"Joint Base Myer-Henderson Hall", "", "51013", nil, []string{"Joint Base Myer-Henderson Hall"}},
+	{"Fort Lesley J. McNair", "", "11001", nil, []string{"Fort Lesley J. McNair"}},
 }
 
 // seedInput writes names (and OSM-found locations) into an input that has no rows
 // yet. It never touches a file with rows in it.
-func (r *Run) seedInput(name string, seeds []seed, fp *footprints, row func(s seed, lat, lon, src string) []string) error {
+func (r *Run) seedInput(name string, seeds []seed, loc *locator, row func(s seed, lat, lon, src string) []string) error {
 	rows, err := r.Cfg.ReadInput(r.Inputs, name)
-	if err != nil || len(rows) > 0 {
+	if err != nil {
 		return err
+	}
+	if len(rows) > 0 {
+		return r.fillLocations(name, seeds, loc)
 	}
 	var out [][]string
 	found := 0
 	for _, s := range seeds {
-		lat, lon, src := locateByName(fp, s)
+		lat, lon, src := loc.find(s)
 		if src != "" {
 			found++
 		}
 		out = append(out, row(s, lat, lon, src))
 	}
 	p := r.Cfg.InputPath(r.Inputs, inputByName(name))
-	r.Logf("seeded %s: %d names, %d located from OpenStreetMap building names", p, len(out), found)
+	r.Logf("seeded %s: %d names, %d located from OpenStreetMap", p, len(out), found)
 	return writeCSV(p, inputByName(name).Header, out)
 }
 
-// locateByName finds the largest OSM building in the seed's county whose name contains
-// one of its fragments. Parking, hotels and schools are skipped unless the fragment
-// names one: "Goddard" should not find a middle school.
-func locateByName(fp *footprints, s seed) (lat, lon, src string) {
-	if fp == nil {
-		return "", "", ""
-	}
-	best, bestA := -1, 0.0
-	for i, b := range fp.B {
-		if b.Name == "" || fp.Block[i][:5] != s.county {
-			continue
-		}
-		name := strings.ToLower(b.Name)
-		for _, frag := range s.osm {
-			frag = strings.ToLower(frag)
-			if !strings.Contains(name, frag) || floorArea(b) <= bestA || buildingClass(b.Kind) == "none" {
-				continue
-			}
-			if slices.ContainsFunc([]string{"parking", "garage", "hotel", "hilton", "marriott", "school"}, func(w string) bool {
-				return strings.Contains(name, w) && !strings.Contains(frag, w)
-			}) {
-				continue
-			}
-			best, bestA = i, floorArea(b)
-		}
-	}
-	if best < 0 {
-		return "", "", ""
-	}
-	b := fp.B[best]
-	return strconv.FormatFloat(b.Lat, 'f', 6, 64), strconv.FormatFloat(b.Lon, 'f', 6, 64),
-		fmt.Sprintf("OpenStreetMap %s %q (largest matching building; check it)", b.ID, b.Name)
+// locator finds seed sites in OpenStreetMap: a campus or base outline with exactly one
+// of the seed's area names (case and punctuation aside; earlier names preferred), else
+// the largest building whose name contains one of its fragments. Both must lie in the
+// seed's county.
+type locator struct {
+	fp *footprints
+	na *namedAreas
+	ix *blockIndex
 }
 
-func (r *Run) seedFederal(fp *footprints) error {
-	err := r.seedInput("federal_campuses.csv", federalCampusSeeds, fp, func(s seed, lat, lon, src string) []string {
+func normName(s string) string {
+	var b strings.Builder
+	space := false
+	for _, r := range strings.ToLower(s) {
+		switch {
+		case r >= 'a' && r <= 'z' || r >= '0' && r <= '9':
+			if space && b.Len() > 0 {
+				b.WriteByte(' ')
+			}
+			b.WriteRune(r)
+			space = false
+		case r == '\'' || r == '\u2019' || r == '.':
+			// St. Elizabeth's = St Elizabeths
+		default:
+			space = true
+		}
+	}
+	return b.String()
+}
+
+func (l *locator) find(s seed) (lat, lon, src string) {
+	if l == nil {
+		return "", "", ""
+	}
+	// Names in order of preference; among outlines with the same name, the largest.
+	for _, name := range s.area {
+		if l.na == nil {
+			break
+		}
+		want := normName(name)
+		best := -1
+		for i, a := range l.na.A {
+			if normName(a.Name) != want {
+				continue
+			}
+			if b := l.ix.At(a.Lon, a.Lat); b == "" || b[:5] != s.county {
+				continue
+			}
+			if best < 0 || a.Area > l.na.A[best].Area {
+				best = i
+			}
+		}
+		if best >= 0 {
+			a := l.na.A[best]
+			return strconv.FormatFloat(a.Lat, 'f', 6, 64), strconv.FormatFloat(a.Lon, 'f', 6, 64),
+				fmt.Sprintf("OpenStreetMap %s %s %q (centroid of the campus outline, %.0f ha; check it)", a.ID, a.Kind, a.Name, a.Area/1e4)
+		}
+	}
+	return locateByName(l.fp, s)
+}
+
+// fillLocations fills lat, lon and location_source for rows whose lat and lon are both
+// blank and whose name is a seed's, leaving every other cell as the user has it.
+func (r *Run) fillLocations(name string, seeds []seed, loc *locator) error {
+	path := r.Cfg.InputPath(r.Inputs, inputByName(name))
+	recs, err := readCSVRecords(path)
+	if err != nil || len(recs) < 2 {
+		return err
+	}
+	hdr := recs[0]
+	col := func(n string) int { return slices.Index(hdr, n) }
+	nameCol := col("site_name")
+	if nameCol < 0 {
+		nameCol = col("installation")
+	}
+	lat, lon, src := col("lat"), col("lon"), col("location_source")
+	if nameCol < 0 || lat < 0 || lon < 0 || src < 0 {
+		return nil
+	}
+	byName := map[string]seed{}
+	for _, s := range seeds {
+		byName[s.name] = s
+	}
+	filled := 0
+	for _, rec := range recs[1:] {
+		if len(rec) <= max(lat, lon, src, nameCol) || strings.TrimSpace(rec[lat]) != "" || strings.TrimSpace(rec[lon]) != "" {
+			continue
+		}
+		s, ok := byName[rec[nameCol]]
+		if !ok {
+			continue
+		}
+		if a, o, how := loc.find(s); how != "" {
+			rec[lat], rec[lon], rec[src] = a, o, how
+			filled++
+		}
+	}
+	if filled == 0 {
+		return nil
+	}
+	r.Logf("%s: located %d rows that had no lat/lon, from OpenStreetMap", path, filled)
+	return writeCSV(path, hdr, recs[1:])
+}
+
+func (r *Run) seedFederal(loc *locator) error {
+	err := r.seedInput("federal_campuses.csv", federalCampusSeeds, loc, func(s seed, lat, lon, src string) []string {
 		return []string{s.name, s.agency, lat, lon, src, "", "", "", ""}
 	})
 	if err != nil {
 		return err
 	}
-	err = r.seedInput("excluded_federal.csv", excludedFederalSeeds, fp, func(s seed, lat, lon, src string) []string {
+	err = r.seedInput("excluded_federal.csv", excludedFederalSeeds, loc, func(s seed, lat, lon, src string) []string {
 		return []string{s.name, s.agency, lat, lon, src, "", "", ""}
 	})
 	if err != nil {
 		return err
 	}
-	return r.seedInput("military.csv", militarySeeds, fp, func(s seed, lat, lon, src string) []string {
+	return r.seedInput("military.csv", militarySeeds, loc, func(s seed, lat, lon, src string) []string {
 		return []string{s.name, lat, lon, src, "", "", ""}
 	})
 }
 
 // --------------------------------------------------------------------- phase 5
 
-func (r *Run) federal(st *stage, fp *footprints) error {
+func (r *Run) federal(st *stage, loc *locator) error {
 	c := r.Cfg
 	t := st.t
-	if err := r.seedFederal(fp); err != nil {
+	if err := r.seedFederal(loc); err != nil {
 		return err
 	}
 	opm, err := r.loadOPM()
@@ -649,6 +725,15 @@ func (r *Run) federalCoverage(st *stage, iolp []iolpBuilding, opm *opmTotals) (s
 			onSite[b] = true
 		}
 	}
+	// Campuses located from an OSM outline cover every block whose internal point is
+	// inside the outline, not just the block at the centroid.
+	for _, cp := range r.campusOutlines() {
+		for _, id := range st.raw.IDs {
+			if cp.Contains(st.b.Pt[id]) {
+				onSite[id] = true
+			}
+		}
+	}
 	const near = 200.0 // m: a campus's workers can sit on the blocks around its point
 	rsf := map[string]float64{}
 	nb := map[string]int{}
@@ -658,7 +743,7 @@ func (r *Run) federalCoverage(st *stage, iolp []iolpBuilding, opm *opmTotals) (s
 			nb[b[:5]]++
 		}
 	}
-	st.md.WriteString("\n| county | IOLP buildings | IOLP occupied RSF | LODES JT04 | share of JT04 on or within 200 m of a known federal site | RSF per OPM located worker |\n|---|---|---|---|---|---|\n")
+	st.md.WriteString("\n| county | IOLP buildings | IOLP occupied RSF | LODES JT04 | share of JT04 inside a located campus outline, on a federal site's block, or within 200 m of one | RSF per OPM located worker |\n|---|---|---|---|---|---|\n")
 	var worst []string
 	for _, cty := range c.StudyCounties {
 		var all, covered float64
@@ -690,9 +775,137 @@ func (r *Run) federalCoverage(st *stage, iolp []iolpBuilding, opm *opmTotals) (s
 			worst = append(worst, fmt.Sprintf("%s (%.0f%%)", cty, 100*share))
 		}
 	}
+	r.uncoveredFederal(st, onSite, pts)
 	st.note("RSF per OPM worker is only indicative: OPM's county total includes workers on agency-owned campuses that IOLP does not list, and IOLP rentable area includes common space.")
 	if len(worst) == 0 {
 		return "keep (false). In every county with 1,000+ LODES federal jobs, at least 60% of them sit on or within 200 m of a known federal building, so LODES's placement agrees with where the buildings are; the gaps are agencies and workers LODES lacks altogether, which 5d adds", nil
 	}
 	return "look at " + strings.Join(worst, ", ") + " before deciding: there, under 60% of LODES federal jobs sit on or near a known federal building (IOLP plus your located campuses). Locate the missing campuses in federal_campuses.csv first; if the share stays low, replace (true) moves those counties' federal jobs onto buildings by floor area", nil
+}
+
+// locateByName finds the largest OSM building in the seed's county whose name contains
+// one of its fragments. Parking, hotels and schools are skipped unless the fragment
+// names one: "Goddard" should not find a middle school.
+func locateByName(fp *footprints, s seed) (lat, lon, src string) {
+	if fp == nil {
+		return "", "", ""
+	}
+	best, bestA := -1, 0.0
+	for i, b := range fp.B {
+		if b.Name == "" || fp.Block[i][:5] != s.county {
+			continue
+		}
+		name := strings.ToLower(b.Name)
+		for _, frag := range s.osm {
+			frag = strings.ToLower(frag)
+			if !strings.Contains(name, frag) || floorArea(b) <= bestA || buildingClass(b.Kind) == "none" {
+				continue
+			}
+			if slices.ContainsFunc([]string{"parking", "garage", "hotel", "hilton", "marriott", "school"}, func(w string) bool {
+				return strings.Contains(name, w) && !strings.Contains(frag, w)
+			}) {
+				continue
+			}
+			best, bestA = i, floorArea(b)
+		}
+	}
+	if best < 0 {
+		return "", "", ""
+	}
+	b := fp.B[best]
+	return strconv.FormatFloat(b.Lat, 'f', 6, 64), strconv.FormatFloat(b.Lon, 'f', 6, 64),
+		fmt.Sprintf("OpenStreetMap %s %q (largest building with that name; check it)", b.ID, b.Name)
+}
+
+var osmRef = regexp.MustCompile(`OpenStreetMap ([wr]\d+) `)
+
+// campusOutlines are the OSM outlines the input CSVs' sites were located from, as cited
+// in their location_source.
+func (r *Run) campusOutlines() []Polygon {
+	if r.areas == nil {
+		return nil
+	}
+	ids := map[string]bool{}
+	for _, name := range []string{"federal_campuses.csv", "excluded_federal.csv", "military.csv"} {
+		rows, err := r.Cfg.ReadInput(r.Inputs, name)
+		if err != nil {
+			continue
+		}
+		for _, row := range rows {
+			if m := osmRef.FindStringSubmatch(row["location_source"]); m != nil {
+				ids[m[1]] = true
+			}
+		}
+	}
+	var out []Polygon
+	for _, a := range r.areas.A {
+		if ids[a.ID] && len(a.Rings) > 0 {
+			out = append(out, Polygon(a.Rings))
+		}
+	}
+	return out
+}
+
+// uncoveredFederal lists the biggest LODES federal blocks that no known site covers,
+// with what OpenStreetMap has there, so the missing campus can be named and added.
+func (r *Run) uncoveredFederal(st *stage, onSite map[string]bool, sites []geo.XY) {
+	type blk struct {
+		id string
+		v  float64
+	}
+	var list []blk
+	for i, id := range st.raw.IDs {
+		v := st.raw.Col("JT04_C000")[i]
+		if v < 500 || onSite[id] || !r.Cfg.InStudyArea(id) {
+			continue
+		}
+		p := geo.ToUTM(st.b.Pt[id][0], st.b.Pt[id][1])
+		near := false
+		for _, q := range sites {
+			if geo.Dist(p, q) <= 200 {
+				near = true
+				break
+			}
+		}
+		if !near {
+			list = append(list, blk{id, v})
+		}
+	}
+	if len(list) == 0 {
+		return
+	}
+	sort.Slice(list, func(i, j int) bool { return list[i].v > list[j].v })
+	st.md.WriteString("\nLargest LODES federal blocks (500+ jobs) not covered by a known site, and what OpenStreetMap has there. A campus named here can be added to federal_campuses.csv (its outline then covers its blocks):\n\n| block | LODES JT04 | of all jobs | OSM area containing the block's centre | nearest named OSM building |\n|---|---|---|---|---|\n")
+	for k, b := range list {
+		if k == 20 {
+			break
+		}
+		pt := st.b.Pt[b.id]
+		in := ""
+		if r.areas != nil {
+			best := -1
+			for i, a := range r.areas.A {
+				if (best < 0 || a.Area < r.areas.A[best].Area) && Polygon(a.Rings).Contains(pt) {
+					best = i
+				}
+			}
+			if best >= 0 {
+				a := r.areas.A[best]
+				in = fmt.Sprintf("%s %s %q", a.ID, a.Kind, a.Name)
+			}
+		}
+		near := ""
+		if fp := st.fp; fp != nil {
+			bd := 300.0
+			for _, x := range fp.B {
+				if x.Name == "" || math.Abs(x.Lat-pt[1]) > 0.004 || math.Abs(x.Lon-pt[0]) > 0.005 {
+					continue
+				}
+				if d := dist(pt, [2]float64{x.Lon, x.Lat}); d < bd {
+					bd, near = d, fmt.Sprintf("%s %q (%.0f m)", x.ID, x.Name, d)
+				}
+			}
+		}
+		fmt.Fprintf(&st.md, "| %s | %.0f | %.0f | %s | %s |\n", b.id, b.v, st.raw.Get(b.id, "JT00_C000"), mdEsc(in), mdEsc(near))
+	}
 }

@@ -28,10 +28,66 @@ type Building struct {
 }
 
 // Buildings reads every building way and building multipolygon from an extract whose
-// centroid keep accepts. Three passes, so no pass holds more than it needs: relations
-// (to learn which untagged ways are parts of building multipolygons), ways (node lists
-// of buildings and those parts), then the coordinates of just those nodes.
+// centroid keep accepts.
 func Buildings(ctx context.Context, path string, keep func(lon, lat float64) bool) ([]Building, error) {
+	var out []Building
+	err := polygons(ctx, path, func(t osm.Tags) bool { return t.Find("building") != "" }, keep,
+		func(id string, t osm.Tags, lon, lat, area float64, _ [][][2]float64) {
+			out = append(out, Building{ID: id, Lon: lon, Lat: lat, Area: area, Levels: levels(t), Kind: t.Find("building"), Name: t.Find("name")})
+		})
+	return out, err
+}
+
+// NamedArea is a named non-building polygon: a campus, base, park or the like.
+type NamedArea struct {
+	ID   string
+	Name string
+	Kind string // the tag that made it a candidate, as key=value
+	Lon  float64
+	Lat  float64
+	Area float64 // m²
+	// Rings are the outline in lon/lat: outer rings and holes, closed.
+	Rings [][][2]float64
+}
+
+// areaKeys are the tags that mark a place a federal campus or base could be mapped as.
+var areaKeys = []string{"landuse", "military", "amenity", "office", "government"}
+
+// Areas reads named polygons that are not buildings and carry one of areaKeys: the
+// outlines campuses, bases and research centres are usually mapped with.
+func Areas(ctx context.Context, path string, keep func(lon, lat float64) bool) ([]NamedArea, error) {
+	want := func(t osm.Tags) bool {
+		if t.Find("name") == "" || t.Find("building") != "" {
+			return false
+		}
+		for _, k := range areaKeys {
+			if t.Find(k) != "" {
+				return true
+			}
+		}
+		return false
+	}
+	var out []NamedArea
+	err := polygons(ctx, path, want, keep, func(id string, t osm.Tags, lon, lat, area float64, rings [][][2]float64) {
+		kind := ""
+		for _, k := range areaKeys {
+			if v := t.Find(k); v != "" {
+				kind = k + "=" + v
+				break
+			}
+		}
+		out = append(out, NamedArea{ID: id, Name: t.Find("name"), Kind: kind, Lon: lon, Lat: lat, Area: area, Rings: rings})
+	})
+	return out, err
+}
+
+// polygons reads closed ways and multipolygon relations whose tags want accepts, and
+// calls add with each one's area-weighted centroid and area (holes removed) when keep
+// accepts the centroid. Three passes, so no pass holds more than it needs: relations
+// (to learn which untagged ways are parts of wanted multipolygons), ways (node lists of
+// wanted ways and those parts), then the coordinates of just those nodes.
+func polygons(ctx context.Context, path string, want func(osm.Tags) bool, keep func(lon, lat float64) bool,
+	add func(id string, tags osm.Tags, lon, lat, area float64, rings [][][2]float64)) error {
 	type rel struct {
 		id           int64
 		tags         osm.Tags
@@ -41,7 +97,7 @@ func Buildings(ctx context.Context, path string, keep func(lon, lat float64) boo
 	part := map[int64]bool{}
 	err := scanKinds(ctx, path, false, false, true, func(o osm.Object) {
 		r := o.(*osm.Relation)
-		if r.Tags.Find("type") != "multipolygon" || r.Tags.Find("building") == "" {
+		if typ := r.Tags.Find("type"); (typ != "multipolygon" && typ != "boundary") || !want(r.Tags) {
 			return
 		}
 		x := rel{id: int64(r.ID), tags: r.Tags}
@@ -59,25 +115,25 @@ func Buildings(ctx context.Context, path string, keep func(lon, lat float64) boo
 		rels = append(rels, x)
 	})
 	if err != nil {
-		return nil, err
+		return err
 	}
 
 	// Ways: flattened node lists, indexed by way.
 	type way struct {
-		id       int64
-		tags     osm.Tags // nil for untagged multipolygon parts
-		lo, hi   int      // span in nodes
-		building bool
+		id     int64
+		tags   osm.Tags // nil for untagged multipolygon parts
+		lo, hi int      // span in nodes
+		wanted bool
 	}
 	var ways []way
 	var nodes []int64
 	err = scanKinds(ctx, path, false, true, false, func(o osm.Object) {
 		w := o.(*osm.Way)
-		b := w.Tags.Find("building") != ""
+		b := want(w.Tags)
 		if !b && !part[int64(w.ID)] {
 			return
 		}
-		x := way{id: int64(w.ID), lo: len(nodes), building: b}
+		x := way{id: int64(w.ID), lo: len(nodes), wanted: b}
 		if b {
 			x.tags = w.Tags
 		}
@@ -88,7 +144,7 @@ func Buildings(ctx context.Context, path string, keep func(lon, lat float64) boo
 		ways = append(ways, x)
 	})
 	if err != nil {
-		return nil, err
+		return err
 	}
 	need := slices.Clone(nodes)
 	slices.Sort(need)
@@ -103,7 +159,7 @@ func Buildings(ctx context.Context, path string, keep func(lon, lat float64) boo
 		}
 	})
 	if err != nil {
-		return nil, err
+		return err
 	}
 	coords := func(ids []int64) ([][2]float64, bool) {
 		out := make([][2]float64, len(ids))
@@ -121,8 +177,7 @@ func Buildings(ctx context.Context, path string, keep func(lon, lat float64) boo
 		wayIdx[w.id] = i
 	}
 
-	var out []Building
-	add := func(id string, tags osm.Tags, outers, inners [][][2]float64) {
+	addRings := func(id string, tags osm.Tags, outers, inners [][][2]float64) {
 		var area, cx, cy float64
 		for _, r := range outers {
 			a, x, y := ringAreaCentroid(r)
@@ -141,11 +196,10 @@ func Buildings(ctx context.Context, path string, keep func(lon, lat float64) boo
 		if area <= 0 || !keep(lon, lat) {
 			return
 		}
-		out = append(out, Building{ID: id, Lon: lon, Lat: lat, Area: area, Levels: levels(tags),
-			Kind: tags.Find("building"), Name: tags.Find("name")})
+		add(id, tags, lon, lat, area, append(slices.Clone(outers), inners...))
 	}
 	for _, w := range ways {
-		if !w.building {
+		if !w.wanted {
 			continue
 		}
 		ids := nodes[w.lo:w.hi]
@@ -156,7 +210,7 @@ func Buildings(ctx context.Context, path string, keep func(lon, lat float64) boo
 		if !ok {
 			continue
 		}
-		add("w"+strconv.FormatInt(w.id, 10), w.tags, [][][2]float64{pts}, nil)
+		addRings("w"+strconv.FormatInt(w.id, 10), w.tags, [][][2]float64{pts}, nil)
 	}
 	for _, r := range rels {
 		ring := func(members []int64) [][][2]float64 {
@@ -178,9 +232,9 @@ func Buildings(ctx context.Context, path string, keep func(lon, lat float64) boo
 		if outers == nil {
 			continue
 		}
-		add("r"+strconv.FormatInt(r.id, 10), r.tags, outers, ring(r.inner))
+		addRings("r"+strconv.FormatInt(r.id, 10), r.tags, outers, ring(r.inner))
 	}
-	return out, nil
+	return nil
 }
 
 // ringAreaCentroid is a ring's area (m², unsigned) and centroid in UTM metres.

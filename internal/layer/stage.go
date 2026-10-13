@@ -19,6 +19,7 @@ type stage struct {
 	jobsAdj []float64    // JOBS after Phases 4-6, before control to COG
 	taz     []string     // Phase 7: each block's TAZ
 	opm     *opmTotals   // Phase 5, for the QA report
+	fp      *footprints  // OSM buildings, for naming places in reports
 }
 
 func (r *Run) newStage(b *Base) *stage {

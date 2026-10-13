@@ -50,3 +50,18 @@ func TestReplaceFederalPlacement(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+func TestNormNameIgnoresCaseAndPunctuation(t *testing.T) {
+	for _, c := range [][2]string{
+		{"St. Elizabeth's Campus West", "st elizabeths campus west"},
+		{"Joint Base Anacostia-Bolling", "joint base anacostia bolling"},
+		{"FORT  Belvoir", "fort belvoir"},
+	} {
+		if got := normName(c[0]); got != c[1] {
+			t.Errorf("normName(%q) = %q, want %q", c[0], got, c[1])
+		}
+	}
+	if normName("National Institutes of Health") == normName("National Institutes of Health Animal Center") {
+		t.Error("exact names must not match a longer name")
+	}
+}

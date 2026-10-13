@@ -110,6 +110,66 @@ func (r *Run) loadFootprints(ctx context.Context, b *Base) (*footprints, error) 
 	return &fp, nil
 }
 
+// namedAreas are OSM's named campus-like polygons (landuse, military, amenity, office,
+// government) in the kept area: where a federal campus or base is mapped as a site
+// rather than as one building.
+type namedAreas struct {
+	A []osm.NamedArea
+}
+
+func (r *Run) loadAreas(ctx context.Context, b *Base) (*namedAreas, error) {
+	c := r.Cfg
+	if c.OSMURL == "" {
+		return nil, nil
+	}
+	man, err := readManifest(r.dirs.Manifest())
+	if err != nil {
+		return nil, err
+	}
+	key := c.Hash()
+	var paths []string
+	for _, s := range c.States {
+		u := c.Expand(c.OSMURL, map[string]string{"osmname": s.OSM})
+		rel := filepath.Join("osm", filepath.Base(u))
+		row, ok := man[rel]
+		if !ok {
+			return nil, fmt.Errorf("%s is not downloaded; run: loopy fetch layer", rel)
+		}
+		key += row.SHA256[:8]
+		paths = append(paths, filepath.Join(r.dirs.Raw(""), rel))
+	}
+	cache := filepath.Join(r.dirs.Interim(), "areas.gob")
+	key += "-v2" // v2: outlines kept
+	var na namedAreas
+	if err := readGob(cache, key, &na); err == nil {
+		return &na, nil
+	}
+	env := [4]float64{math.Inf(1), math.Inf(1), math.Inf(-1), math.Inf(-1)}
+	for _, g := range b.Geom {
+		extend(&env, envelope(g))
+	}
+	seen := map[string]bool{}
+	for _, p := range paths {
+		as, err := osm.Areas(ctx, p, func(lon, lat float64) bool {
+			return lon >= env[0] && lon <= env[2] && lat >= env[1] && lat <= env[3]
+		})
+		if err != nil {
+			return nil, err
+		}
+		for _, a := range as {
+			if !seen[a.ID] {
+				seen[a.ID] = true
+				na.A = append(na.A, a)
+			}
+		}
+	}
+	r.Logf("OpenStreetMap: %d named campus-like areas", len(na.A))
+	if err := writeGob(cache, key, &na); err != nil {
+		r.Logf("warning: could not cache areas: %v", err)
+	}
+	return &na, nil
+}
+
 // blockBuildings summarizes footprints per block.
 type blockBuildings struct {
 	N, Res, Work, Any   int

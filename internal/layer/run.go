@@ -17,8 +17,9 @@ type Run struct {
 	Force  bool   // Phase 2: download again even if present
 	Logf   func(string, ...any)
 
-	dirs Dirs
-	id   string
+	dirs  Dirs
+	id    string
+	areas *namedAreas // OSM campus outlines, once loaded
 }
 
 // RunID names a run in the ledger: the config's hash plus the start time, so a ledger
@@ -70,14 +71,21 @@ func (r *Run) Execute(ctx context.Context, n int) error {
 
 	// Phases 4 on change values, all through one ledger, rebuilt from raw every run.
 	st := r.newStage(b)
+	na, err := r.loadAreas(ctx, b)
+	if err != nil {
+		return err
+	}
+	r.areas = na
+	st.fp = fp
+	loc := &locator{fp: fp, na: na, ix: st.ix}
 	fmt.Fprintf(&st.md, "# Run report\n\nRun %s, config `%s`, phases 4 to %d.\n", r.id, r.Cfg.Path(), n)
 	steps := []struct {
 		n int
 		f func() error
 	}{
 		{4, func() error { return r.schools(st) }},
-		{5, func() error { return r.federal(st, fp) }},
-		{6, func() error { return r.other(st, fp) }},
+		{5, func() error { return r.federal(st, loc) }},
+		{6, func() error { return r.other(st, fp, loc) }},
 		{7, func() error { return r.rake(ctx, st) }},
 		{8, func() error { return r.final(st) }},
 	}

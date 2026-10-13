@@ -14,26 +14,26 @@ import (
 // decides building weights here; Phase 8 applies them to the final values.
 
 var nonUISeeds = []seed{
-	{"World Bank headquarters", "international organization", "11001", []string{"World Bank"}},
-	{"International Monetary Fund HQ1 and HQ2", "international organization", "11001", []string{"International Monetary Fund"}},
-	{"Inter-American Development Bank", "international organization", "11001", []string{"Inter-American Development Bank"}},
-	{"Pan American Health Organization", "international organization", "11001", []string{"Pan American Health"}},
-	{"Organization of American States", "international organization", "11001", []string{"Organization of American States"}},
-	{"International Chancery Center (Van Ness)", "embassies", "11001", []string{"International Chancery"}},
-	{"Embassy Row chanceries (Massachusetts Ave NW)", "embassies", "11001", nil},
-	{"U.S. Capitol", "Congress", "11001", []string{"United States Capitol"}},
-	{"House office buildings (Rayburn, Longworth, Cannon, Ford)", "Congress", "11001", []string{"Rayburn House Office"}},
-	{"Senate office buildings (Russell, Dirksen, Hart)", "Congress", "11001", []string{"Hart Senate Office", "Dirksen Senate Office"}},
-	{"Library of Congress (Jefferson, Madison, Adams)", "Congress", "11001", []string{"James Madison Memorial Building"}},
-	{"Architect of the Capitol", "Congress", "11001", nil},
-	{"U.S. Capitol Police headquarters", "Congress", "11001", []string{"Capitol Police"}},
-	{"Government Accountability Office", "Congress", "11001", []string{"Government Accountability Office"}},
-	{"Government Publishing Office", "Congress", "11001", []string{"Government Publishing Office"}},
-	{"Amtrak at Union Station", "railroad", "11001", []string{"Union Station"}},
-	{"Amtrak Ivy City yard", "railroad", "11001", nil},
-	{"CSX (Benning Yard)", "railroad", "11001", nil},
-	{"Norfolk Southern (Alexandria)", "railroad", "51510", nil},
-	{"VRE and MARC train crews", "railroad", "11001", nil},
+	{"World Bank headquarters", "international organization", "11001", []string{"World Bank"}, nil},
+	{"International Monetary Fund HQ1 and HQ2", "international organization", "11001", []string{"International Monetary Fund"}, nil},
+	{"Inter-American Development Bank", "international organization", "11001", []string{"Inter-American Development Bank"}, nil},
+	{"Pan American Health Organization", "international organization", "11001", []string{"Pan American Health"}, nil},
+	{"Organization of American States", "international organization", "11001", []string{"Organization of American States"}, nil},
+	{"International Chancery Center (Van Ness)", "embassies", "11001", []string{"International Chancery"}, nil},
+	{"Embassy Row chanceries (Massachusetts Ave NW)", "embassies", "11001", nil, nil},
+	{"U.S. Capitol", "Congress", "11001", []string{"United States Capitol"}, nil},
+	{"House office buildings (Rayburn, Longworth, Cannon, Ford)", "Congress", "11001", []string{"Rayburn House Office"}, nil},
+	{"Senate office buildings (Russell, Dirksen, Hart)", "Congress", "11001", []string{"Hart Senate Office", "Dirksen Senate Office"}, nil},
+	{"Library of Congress (Jefferson, Madison, Adams)", "Congress", "11001", []string{"James Madison Memorial Building"}, nil},
+	{"Architect of the Capitol", "Congress", "11001", nil, nil},
+	{"U.S. Capitol Police headquarters", "Congress", "11001", []string{"Capitol Police"}, nil},
+	{"Government Accountability Office", "Congress", "11001", []string{"Government Accountability Office"}, nil},
+	{"Government Publishing Office", "Congress", "11001", []string{"Government Publishing Office"}, nil},
+	{"Amtrak at Union Station", "railroad", "11001", []string{"Union Station"}, nil},
+	{"Amtrak Ivy City yard", "railroad", "11001", nil, nil},
+	{"CSX (Benning Yard)", "railroad", "11001", nil, nil},
+	{"Norfolk Southern (Alexandria)", "railroad", "51510", nil, nil},
+	{"VRE and MARC train crews", "railroad", "11001", nil, nil},
 }
 
 var blockMovesInput = Input{Name: "block_moves.csv", PerVintage: true, Phase: "6",
@@ -46,10 +46,10 @@ var tazOverridesInput = Input{Name: "taz_overrides.csv", Phase: "7",
 
 func init() { Inputs = append(Inputs, blockMovesInput, tazOverridesInput) }
 
-func (r *Run) other(st *stage, fp *footprints) error {
+func (r *Run) other(st *stage, fp *footprints, loc *locator) error {
 	c := r.Cfg
 	t := st.t
-	if err := r.seedInput("non_ui_employers.csv", nonUISeeds, fp, func(s seed, lat, lon, src string) []string {
+	if err := r.seedInput("non_ui_employers.csv", nonUISeeds, loc, func(s seed, lat, lon, src string) []string {
 		return []string{s.name, s.agency, lat, lon, src, "", "", ""}
 	}); err != nil {
 		return err
