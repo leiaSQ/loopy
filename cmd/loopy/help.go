@@ -107,17 +107,46 @@ var helpTopics = []helpTopic{
 		aliases: []string{"download", "gtfs", "osm", "census"},
 		title:   "download static inputs",
 		cmd:     "fetch",
-		usage:   []string{"loopy fetch gtfs", "loopy fetch osm", "loopy fetch census", "loopy fetch rail"},
+		usage:   []string{"loopy fetch gtfs", "loopy fetch osm", "loopy fetch census", "loopy fetch rail", "loopy fetch [-layer-config F] layer"},
 		body: []string{
 			"- gtfs: WMATA's static bus GTFS into data/gtfs/bus/<today>.zip, unless identical to the newest one there. Run it whenever WMATA publishes a schedule change, or daily from cron. RT data is matched against the zip in force on the day it was recorded, because a new schedule renumbers trip_ids. Without an API key, pass the Mobility Database mirror with -url.",
 			"- osm: Geofabrik extracts for DC, Maryland and Virginia (~670 MB). The first map or loop run reads them once into data/osm/network.gob, keeping only streets and paths inside the WMATA area.",
 			"- census: 2020 TIGER/Line block shapefiles, which carry POP20, and LEHD LODES8 workplace job counts, for the same three states (~440 MB).",
 			"- rail: WMATA's rail GTFS, read only for station and entrance locations; the loop report uses them to spot loops that exist for a Metro transfer.",
+			"- layer: everything the corrected people layer is built from (same as loopy layer -phase 2; see loopy -h layer).",
 			"",
 			"Downloads are rate-capped (-rate) so a running poller keeps its bandwidth, and an interrupted one resumes from its .part file.",
 		},
-		flags: []string{"url", "force", "rate"},
-		see:   []string{"common", "map"},
+		flags: []string{"url", "force", "rate", "layer-config"},
+		see:   []string{"common", "map", "layer"},
+	},
+	{
+		key:     "layer",
+		aliases: []string{"people", "lodes", "corrections", "students", "enrollment"},
+		title:   "build the corrected residents + jobs + students layer",
+		cmd:     "layer",
+		usage:   []string{"loopy layer -phase 1                 scaffold dirs and input CSVs", "loopy fetch layer                    phase 2: download (rate-capped, resumable)", "loopy layer [-phase N]               rebuild from raw through phase N (default: all)"},
+		body: []string{
+			"Raw LODES puts every job of a multi-site public employer (a school district, a county) on its headquarters block, misplaces or omits federal jobs, and has no military, embassies, international organizations or Congress. This pipeline starts from LODES and the decennial block counts and corrects them, following LODES_CORRECTIONS_PLAN.md:",
+			"",
+			"  1 scaffold     data/layer/<vintage>/{raw,interim,processed,outputs}, input CSV headers",
+			"  2 acquire      TIGER blocks, LODES WAC by job type, Census API group quarters, schools; raw/MANIFEST.csv",
+			"  3 diagnostics  top lump blocks, federal placement test, DP artifacts; seeds lump_registry.csv",
+			"  4 schools      district and college lumps spread to campuses; ENR_* enrollment columns",
+			"  5 federal      building-based placement, agencies OPM omits, military",
+			"  6 other        non-UI employers; anomaly reports, applied only where you approve",
+			"  7 control      flexible jobs raked to MWCOG TAZ totals; fixed jobs kept",
+			"  8 final        processed/blocks_final.gpkg + .csv, which loop and map read",
+			"  9 QA           outputs/qa/QA_REPORT.md",
+			"",
+			"Every change after the raw table goes through processed/adjustment_ledger.csv, and the final table must equal raw plus the sum of the ledger, which the build checks. Reallocations must net to zero. Numbers the pipeline cannot compute from a download come only from the CSVs under -inputs, each row with its source and confidence; phases whose inputs are still blank change nothing and say so.",
+			"",
+			"Raw downloads are never modified. A rebuild never touches the network, so rerunning after editing an input is cheap and gives the same result.",
+			"",
+			"New data (Census 2030, LODES9): copy layer.json, change vintage, census_api.dataset, lodes.version/year and target_year, and run the same commands with -layer-config. Census variable names are checked against the dataset before use, so a renamed table fails loudly. Lat/lon inputs carry over; block-keyed inputs start fresh under inputs/<vintage>/.",
+		},
+		flags: []string{"phase", "layer-config", "inputs", "rate", "force"},
+		see:   []string{"fetch", "loop", "map"},
 	},
 	{
 		key:     "routes",
@@ -289,6 +318,7 @@ COLLECT                                                        detail: loopy -h 
   poll                    record GTFS-RT vehicle positions every 5 s       poll
   archive                 what has been recorded, and its sampling rate    archive
   fetch gtfs|osm|census|rail  static inputs (resumable, rate-capped)     fetch
+  layer [-phase N]        corrected residents/jobs/students by block       layer
 
 FIND
   routes                  frequent routes and the loops in their shapes    routes

@@ -46,7 +46,7 @@ func (c *common) define(fs *flag.FlagSet) {
 func (c *common) load() (*config.Config, error) { return config.Load(c.config) }
 
 func commands() []*command {
-	return []*command{initCmd(), pollCmd(), archiveCmd(), fetchCmd(), routesCmd(), speedCmd(), mapCmd(), loopCmd()}
+	return []*command{initCmd(), pollCmd(), archiveCmd(), fetchCmd(), layerCmd(), routesCmd(), speedCmd(), mapCmd(), loopCmd()}
 }
 
 func main() {
@@ -236,17 +236,20 @@ func fetchCmd() *command {
 	var cm common
 	cm.define(fs)
 	url := fs.String("url", "", "gtfs: override the download URL. Without a key, the Mobility Database mirror works: https://files.mobilitydatabase.org/mdb-1846/latest.zip")
-	force := fs.Bool("force", false, "osm, census: download again even if the files are present")
-	rate := fs.Int("rate", 300, "osm, census: bandwidth cap in KB/s (0 = none). The default leaves room for a running poller; interrupted downloads resume")
+	force := fs.Bool("force", false, "osm, census, layer: download again even if the files are present")
+	rate := fs.Int("rate", 300, "osm, census, layer: bandwidth cap in KB/s (0 = none). The default leaves room for a running poller; interrupted downloads resume")
+	lc := layerConfigFlag(fs)
 	return &command{name: "fetch", fs: fs, run: func(ctx context.Context, args []string) error {
 		if len(args) != 1 {
-			return errors.New("usage: loopy fetch [flags] gtfs|osm|census|rail")
+			return errors.New("usage: loopy fetch [flags] gtfs|osm|census|rail|layer")
 		}
 		switch args[0] {
 		case "osm":
 			return osm.Fetch(ctx, cm.data, *force, *rate*1000, log.Printf)
 		case "census":
 			return census.Fetch(ctx, cm.data, *force, *rate*1000, log.Printf)
+		case "layer":
+			return runLayer(ctx, cm.data, *lc, "layer/inputs", 2, *rate, *force)
 		case "rail":
 			key, err := apiKey()
 			if err != nil {
@@ -277,7 +280,7 @@ func fetchCmd() *command {
 			}
 			return nil
 		default:
-			return fmt.Errorf("fetch %q: want gtfs, osm, census or rail", args[0])
+			return fmt.Errorf("fetch %q: want gtfs, osm, census, rail or layer", args[0])
 		}
 	}}
 }

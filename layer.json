@@ -1,0 +1,78 @@
+{
+  "vintage": "2020",
+  "tiger_url": "https://www2.census.gov/geo/tiger/TIGER{vintage}/TABBLOCK{yy}/tl_{vintage}_{fips}_tabblock{yy}.zip",
+  "census_api": {
+    "dataset": "2020/dec/pl",
+    "vars": {
+      "POP_PL": "P1_001N",
+      "HU_PL": "H1_001N",
+      "GQ_TOTAL": "P5_001N",
+      "GQ_INST": "P5_002N",
+      "GQ_CORRECTIONAL": "P5_003N",
+      "GQ_JUVENILE": "P5_004N",
+      "GQ_NURSING": "P5_005N",
+      "GQ_OTHER_INST": "P5_006N",
+      "GQ_NONINST": "P5_007N",
+      "GQ_COLLEGE": "P5_008N",
+      "GQ_MILITARY": "P5_009N",
+      "GQ_OTHER_NONINST": "P5_010N"
+    }
+  },
+  "lodes": {
+    "version": "LODES8",
+    "year": 2023,
+    "job_types": ["JT00", "JT01", "JT02", "JT04"],
+    "count_basis": "JT00",
+    "wac_url": "https://lehd.ces.census.gov/data/lodes/{version}/{st}/wac/{st}_wac_S000_{jt}_{year}.csv.gz",
+    "xwalk_url": "https://lehd.ces.census.gov/data/lodes/{version}/{st}/{st}_xwalk.csv.gz"
+  },
+  "states": [
+    {"fips": "11", "abbr": "dc"},
+    {"fips": "24", "abbr": "md"},
+    {"fips": "51", "abbr": "va"}
+  ],
+  "study_counties": ["11001", "24031", "24033", "51013", "51059", "51107", "51510", "51600", "51610"],
+  "target_year": 2023,
+  "education": {
+    "api": "https://educationdata.urban.org/api/v1",
+    "ccd_year": 0,
+    "pss_year": 0,
+    "ipeds_year": 0,
+    "grade_bands": {
+      "ELEM": ["PK", "5"],
+      "MS": ["6", "8"],
+      "HS": ["9", "12"]
+    }
+  },
+  "diagnostics": {
+    "top_n_blocks": 50,
+    "lump_min_jobs": 1500,
+    "large_block_acres": 0
+  },
+  "schools": {
+    "central_office_share_default": null
+  },
+  "federal": {
+    "usf_per_worker": 200,
+    "replace_lodes_placement": null
+  },
+  "raking": {
+    "enabled": true,
+    "cog_round": "10.1",
+    "factor_flag_low": 0.5,
+    "factor_flag_high": 2.0
+  },
+  "people_served_weights": {
+    "POP": 1.0,
+    "JOBS": 1.0,
+    "ENR_ELEM": 0.0,
+    "ENR_MS": 0.0,
+    "ENR_HS": 0.0,
+    "ENR_PRIVATE": 0.0,
+    "ENR_HIED_COMMUTE": 0.0
+  },
+  "presence_factor": {
+    "enabled": false,
+    "factors": {}
+  }
+}
