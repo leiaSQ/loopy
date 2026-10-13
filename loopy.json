@@ -1,0 +1,1568 @@
+{
+  "groups": {
+    "frequent-loops": [
+      "A40",
+      "C13",
+      "F20",
+      "M12",
+      "M60",
+      "M70",
+      "P40",
+      "P60"
+    ],
+    "infrequent-loops": [
+      "A12",
+      "A25",
+      "A27",
+      "A28",
+      "A29",
+      "A49",
+      "A58",
+      "A66",
+      "A70",
+      "A71",
+      "A76",
+      "C11",
+      "C15",
+      "C17",
+      "C25",
+      "C26",
+      "C27",
+      "C35",
+      "C37",
+      "C63",
+      "C85",
+      "C87",
+      "D34",
+      "D36",
+      "D94",
+      "D96",
+      "F19",
+      "F1X",
+      "F23",
+      "F24",
+      "F26",
+      "F28",
+      "F50",
+      "F60",
+      "F61",
+      "F81",
+      "F83",
+      "M22",
+      "M42",
+      "M44",
+      "M52",
+      "P12",
+      "P14",
+      "P15",
+      "P16",
+      "P20",
+      "P21",
+      "P32",
+      "P41",
+      "P42",
+      "P61",
+      "P62",
+      "P63",
+      "P66",
+      "P72",
+      "P73",
+      "P87",
+      "P90",
+      "P93",
+      "P94",
+      "P96",
+      "P97"
+    ]
+  },
+  "loops": [
+    {
+      "direction": 0,
+      "entry_stop": "14057",
+      "exit_stop": "4773",
+      "name": "A40-d0-1",
+      "note": "auto-detected on shape A40:02: 2875 m loop, 730 m straight-line gap",
+      "route": "A40"
+    },
+    {
+      "direction": 1,
+      "entry_stop": "28174",
+      "exit_stop": "3680",
+      "name": "A40-d1-2",
+      "note": "auto-detected on shape A40:51: 2575 m loop, 674 m straight-line gap",
+      "route": "A40"
+    },
+    {
+      "direction": 0,
+      "entry_stop": "1983",
+      "exit_stop": "2241",
+      "name": "C13-d0-1",
+      "note": "auto-detected on shape C13:03: 1500 m loop, 337 m straight-line gap",
+      "route": "C13"
+    },
+    {
+      "direction": 1,
+      "entry_stop": "2232",
+      "exit_stop": "2010",
+      "name": "C13-d1-2",
+      "note": "auto-detected on shape C13:51: 1500 m loop, 341 m straight-line gap",
+      "route": "C13"
+    },
+    {
+      "direction": 0,
+      "entry_stop": "5905",
+      "exit_stop": "5355",
+      "name": "F20-d0-1",
+      "note": "auto-detected on shape F20:05: 2025 m loop, 633 m straight-line gap",
+      "route": "F20"
+    },
+    {
+      "direction": 0,
+      "entry_stop": "4593",
+      "exit_stop": "3885",
+      "name": "F20-d0-2",
+      "note": "auto-detected on shape F20:05: 4450 m loop, 1960 m straight-line gap",
+      "route": "F20"
+    },
+    {
+      "direction": 0,
+      "entry_stop": "13534",
+      "exit_stop": "2596",
+      "name": "F20-d0-3",
+      "note": "auto-detected on shape F20:05: 1725 m loop, 446 m straight-line gap",
+      "route": "F20"
+    },
+    {
+      "direction": 0,
+      "entry_stop": "1987",
+      "exit_stop": "1720",
+      "name": "F20-d0-4",
+      "note": "auto-detected on shape F20:05: 675 m loop, 68 m straight-line gap",
+      "route": "F20"
+    },
+    {
+      "direction": 1,
+      "entry_stop": "2587",
+      "exit_stop": "2885",
+      "name": "F20-d1-5",
+      "note": "auto-detected on shape F20:52: 1400 m loop, 498 m straight-line gap",
+      "route": "F20"
+    },
+    {
+      "direction": 1,
+      "entry_stop": "3719",
+      "exit_stop": "4609",
+      "name": "F20-d1-6",
+      "note": "auto-detected on shape F20:52: 4400 m loop, 1973 m straight-line gap",
+      "route": "F20"
+    },
+    {
+      "direction": 1,
+      "entry_stop": "29069",
+      "exit_stop": "5917",
+      "name": "F20-d1-7",
+      "note": "auto-detected on shape F20:52: 2600 m loop, 9 m straight-line gap",
+      "route": "F20"
+    },
+    {
+      "direction": 1,
+      "entry_stop": "1738",
+      "exit_stop": "1990",
+      "name": "F20-d1-8",
+      "note": "auto-detected on shape F20:52: 650 m loop, 68 m straight-line gap",
+      "route": "F20"
+    },
+    {
+      "direction": 0,
+      "entry_stop": "15268",
+      "exit_stop": "21989",
+      "name": "M12-d0-1",
+      "note": "auto-detected on shape M12:05: 1125 m loop, 22 m straight-line gap",
+      "route": "M12"
+    },
+    {
+      "direction": 0,
+      "entry_stop": "10212",
+      "exit_stop": "29086",
+      "name": "M60-d0-1",
+      "note": "auto-detected on shape M60:03: 1175 m loop, 223 m straight-line gap",
+      "route": "M60"
+    },
+    {
+      "direction": 1,
+      "entry_stop": "10243",
+      "exit_stop": "10207",
+      "name": "M60-d1-2",
+      "note": "auto-detected on shape M60:51: 1150 m loop, 220 m straight-line gap",
+      "route": "M60"
+    },
+    {
+      "direction": 0,
+      "entry_stop": "21868",
+      "exit_stop": "9713",
+      "name": "M70-d0-1",
+      "note": "auto-detected on shape M70:03: 1075 m loop, 317 m straight-line gap",
+      "route": "M70"
+    },
+    {
+      "direction": 0,
+      "entry_stop": "8001",
+      "exit_stop": "7990",
+      "name": "P40-d0-1",
+      "note": "auto-detected on shape P40:05: 2400 m loop, 10 m straight-line gap",
+      "route": "P40"
+    },
+    {
+      "direction": 1,
+      "entry_stop": "8036",
+      "exit_stop": "8012",
+      "name": "P40-d1-2",
+      "note": "auto-detected on shape P40:51: 2350 m loop, 4 m straight-line gap",
+      "route": "P40"
+    },
+    {
+      "direction": 0,
+      "entry_stop": "4631",
+      "exit_stop": "4917",
+      "name": "P60-d0-1",
+      "note": "auto-detected on shape P60:03: 600 m loop, 3 m straight-line gap",
+      "route": "P60"
+    },
+    {
+      "direction": 1,
+      "entry_stop": "4896",
+      "exit_stop": "4603",
+      "name": "P60-d1-2",
+      "note": "auto-detected on shape P60:51: 625 m loop, 23 m straight-line gap",
+      "route": "P60"
+    },
+    {
+      "name": "A12-d0-1",
+      "route": "A12",
+      "direction": 0,
+      "entry_stop": "2465",
+      "exit_stop": "2618",
+      "note": "auto-detected on shape A12:03: 2825 m loop, 445 m straight-line gap"
+    },
+    {
+      "name": "A12-d1-2",
+      "route": "A12",
+      "direction": 1,
+      "entry_stop": "2623",
+      "exit_stop": "2459",
+      "note": "auto-detected on shape A12:51: 2850 m loop, 242 m straight-line gap"
+    },
+    {
+      "name": "A12-d1-3",
+      "route": "A12",
+      "direction": 1,
+      "entry_stop": "27753",
+      "exit_stop": "1112",
+      "note": "auto-detected on shape A12:51: 900 m loop, 7 m straight-line gap"
+    },
+    {
+      "name": "A25-d0-1",
+      "route": "A25",
+      "direction": 0,
+      "entry_stop": "1996",
+      "exit_stop": "2015",
+      "note": "auto-detected on shape A25:03: 1300 m loop, 137 m straight-line gap"
+    },
+    {
+      "name": "A25-d1-2",
+      "route": "A25",
+      "direction": 1,
+      "entry_stop": "2007",
+      "exit_stop": "1979",
+      "note": "auto-detected on shape A25:51: 1250 m loop, 86 m straight-line gap"
+    },
+    {
+      "name": "A27-d0-1",
+      "route": "A27",
+      "direction": 0,
+      "entry_stop": "1803",
+      "exit_stop": "2169",
+      "note": "auto-detected on shape A27:11: 3975 m loop, 1390 m straight-line gap"
+    },
+    {
+      "name": "A27-d1-2",
+      "route": "A27",
+      "direction": 1,
+      "entry_stop": "1864",
+      "exit_stop": "1665",
+      "note": "auto-detected on shape A27:53: 1525 m loop, 401 m straight-line gap"
+    },
+    {
+      "name": "A28-d0-1",
+      "route": "A28",
+      "direction": 0,
+      "entry_stop": "1751",
+      "exit_stop": "18204",
+      "note": "auto-detected on shape A28:03: 625 m loop, 32 m straight-line gap"
+    },
+    {
+      "name": "A29-d0-1",
+      "route": "A29",
+      "direction": 0,
+      "entry_stop": "1471",
+      "exit_stop": "16459",
+      "note": "auto-detected on shape A29:01: 5925 m loop, 2308 m straight-line gap"
+    },
+    {
+      "name": "A29-d0-2",
+      "route": "A29",
+      "direction": 0,
+      "entry_stop": "2172",
+      "exit_stop": "4864",
+      "note": "auto-detected on shape A29:01: 2075 m loop, 21 m straight-line gap"
+    },
+    {
+      "name": "A29-d1-3",
+      "route": "A29",
+      "direction": 1,
+      "entry_stop": "4874",
+      "exit_stop": "2170",
+      "note": "auto-detected on shape A29:02: 1125 m loop, 233 m straight-line gap"
+    },
+    {
+      "name": "A29-d1-4",
+      "route": "A29",
+      "direction": 1,
+      "entry_stop": "2025",
+      "exit_stop": "1455",
+      "note": "auto-detected on shape A29:02: 4550 m loop, 1744 m straight-line gap"
+    },
+    {
+      "name": "A49-d0-1",
+      "route": "A49",
+      "direction": 0,
+      "entry_stop": "18157",
+      "exit_stop": "5224",
+      "note": "auto-detected on shape A49:03: 5450 m loop, 1959 m straight-line gap"
+    },
+    {
+      "name": "A58-d0-1",
+      "route": "A58",
+      "direction": 0,
+      "entry_stop": "28131",
+      "exit_stop": "4802",
+      "note": "auto-detected on shape A58:05: 1350 m loop, 413 m straight-line gap"
+    },
+    {
+      "name": "A58-d1-2",
+      "route": "A58",
+      "direction": 1,
+      "entry_stop": "4825",
+      "exit_stop": "21827",
+      "note": "auto-detected on shape A58:52: 1900 m loop, 488 m straight-line gap"
+    },
+    {
+      "name": "A66-d1-1",
+      "route": "A66",
+      "direction": 1,
+      "entry_stop": "27717",
+      "exit_stop": "16512",
+      "note": "auto-detected on shape A66:51: 750 m loop, 169 m straight-line gap"
+    },
+    {
+      "name": "A70-d1-1",
+      "route": "A70",
+      "direction": 1,
+      "entry_stop": "18540",
+      "exit_stop": "14168",
+      "note": "auto-detected on shape A70:52: 850 m loop, 16 m straight-line gap"
+    },
+    {
+      "name": "A71-d0-1",
+      "route": "A71",
+      "direction": 0,
+      "entry_stop": "1996",
+      "exit_stop": "16512",
+      "note": "auto-detected on shape A71:22: 2300 m loop, 645 m straight-line gap"
+    },
+    {
+      "name": "A71-d1-2",
+      "route": "A71",
+      "direction": 1,
+      "entry_stop": "17207",
+      "exit_stop": "14344",
+      "note": "auto-detected on shape A71:23: 2250 m loop, 655 m straight-line gap"
+    },
+    {
+      "name": "A76-d0-1",
+      "route": "A76",
+      "direction": 0,
+      "entry_stop": "18165",
+      "exit_stop": "2547",
+      "note": "auto-detected on shape A76:05: 1475 m loop, 247 m straight-line gap"
+    },
+    {
+      "name": "A76-d0-2",
+      "route": "A76",
+      "direction": 0,
+      "entry_stop": "28769",
+      "exit_stop": "4985",
+      "note": "auto-detected on shape A76:05: 1150 m loop, 297 m straight-line gap"
+    },
+    {
+      "name": "C11-d0-1",
+      "route": "C11",
+      "direction": 0,
+      "entry_stop": "18429",
+      "exit_stop": "958",
+      "note": "auto-detected on shape C11:05: 1350 m loop, 427 m straight-line gap"
+    },
+    {
+      "name": "C11-d0-2",
+      "route": "C11",
+      "direction": 0,
+      "entry_stop": "3284",
+      "exit_stop": "28115",
+      "note": "auto-detected on shape C11:05: 600 m loop, 86 m straight-line gap"
+    },
+    {
+      "name": "C11-d1-3",
+      "route": "C11",
+      "direction": 1,
+      "entry_stop": "28114",
+      "exit_stop": "3302",
+      "note": "auto-detected on shape C11:52: 600 m loop, 90 m straight-line gap"
+    },
+    {
+      "name": "C11-d1-4",
+      "route": "C11",
+      "direction": 1,
+      "entry_stop": "970",
+      "exit_stop": "19269",
+      "note": "auto-detected on shape C11:52: 600 m loop, 49 m straight-line gap"
+    },
+    {
+      "name": "C15-d0-1",
+      "route": "C15",
+      "direction": 0,
+      "entry_stop": "3284",
+      "exit_stop": "28115",
+      "note": "auto-detected on shape C15:03: 600 m loop, 97 m straight-line gap"
+    },
+    {
+      "name": "C15-d1-2",
+      "route": "C15",
+      "direction": 1,
+      "entry_stop": "28114",
+      "exit_stop": "3302",
+      "note": "auto-detected on shape C15:51: 600 m loop, 88 m straight-line gap"
+    },
+    {
+      "name": "C17-d0-1",
+      "route": "C17",
+      "direction": 0,
+      "entry_stop": "1409",
+      "exit_stop": "2558",
+      "note": "auto-detected on shape C17:03: 8000 m loop, 2646 m straight-line gap"
+    },
+    {
+      "name": "C17-d1-2",
+      "route": "C17",
+      "direction": 1,
+      "entry_stop": "2536",
+      "exit_stop": "2558",
+      "note": "auto-detected on shape C17:51: 2000 m loop, 7 m straight-line gap"
+    },
+    {
+      "name": "C17-d1-3",
+      "route": "C17",
+      "direction": 1,
+      "entry_stop": "28409",
+      "exit_stop": "1401",
+      "note": "auto-detected on shape C17:51: 2525 m loop, 847 m straight-line gap"
+    },
+    {
+      "name": "C25-d0-1",
+      "route": "C25",
+      "direction": 0,
+      "entry_stop": "2878",
+      "exit_stop": "2793",
+      "note": "auto-detected on shape C25:03: 2125 m loop, 452 m straight-line gap"
+    },
+    {
+      "name": "C25-d1-2",
+      "route": "C25",
+      "direction": 1,
+      "entry_stop": "3176",
+      "exit_stop": "2958",
+      "note": "auto-detected on shape C25:51: 4350 m loop, 1232 m straight-line gap"
+    },
+    {
+      "name": "C26-d0-1",
+      "route": "C26",
+      "direction": 0,
+      "entry_stop": "2878",
+      "exit_stop": "2793",
+      "note": "auto-detected on shape C26:03: 2100 m loop, 445 m straight-line gap"
+    },
+    {
+      "name": "C27-d0-1",
+      "route": "C27",
+      "direction": 0,
+      "entry_stop": "1752",
+      "exit_stop": "28450",
+      "note": "auto-detected on shape C27:01: 7800 m loop, 2438 m straight-line gap"
+    },
+    {
+      "name": "C27-d1-2",
+      "route": "C27",
+      "direction": 1,
+      "entry_stop": "2801",
+      "exit_stop": "2307",
+      "note": "auto-detected on shape C27:51: 8025 m loop, 2840 m straight-line gap"
+    },
+    {
+      "name": "C35-d0-1",
+      "route": "C35",
+      "direction": 0,
+      "entry_stop": "21801",
+      "exit_stop": "6171",
+      "note": "auto-detected on shape C35:03: 7600 m loop, 1648 m straight-line gap"
+    },
+    {
+      "name": "C35-d1-2",
+      "route": "C35",
+      "direction": 1,
+      "entry_stop": "27604",
+      "exit_stop": "21800",
+      "note": "auto-detected on shape C35:52: 6475 m loop, 984 m straight-line gap"
+    },
+    {
+      "name": "C37-d0-1",
+      "route": "C37",
+      "direction": 0,
+      "entry_stop": "3739",
+      "exit_stop": "4524",
+      "note": "auto-detected on shape C37:01: 7000 m loop, 1487 m straight-line gap"
+    },
+    {
+      "name": "C37-d0-2",
+      "route": "C37",
+      "direction": 0,
+      "entry_stop": "3901",
+      "exit_stop": "4524",
+      "note": "auto-detected on shape C37:02: 8025 m loop, 1892 m straight-line gap"
+    },
+    {
+      "name": "C37-d1-3",
+      "route": "C37",
+      "direction": 1,
+      "entry_stop": "4610",
+      "exit_stop": "3906",
+      "note": "auto-detected on shape C37:51: 8025 m loop, 1852 m straight-line gap"
+    },
+    {
+      "name": "C37-d1-4",
+      "route": "C37",
+      "direction": 1,
+      "entry_stop": "4610",
+      "exit_stop": "3864",
+      "note": "auto-detected on shape C37:52: 8025 m loop, 1378 m straight-line gap"
+    },
+    {
+      "name": "C63-d0-1",
+      "route": "C63",
+      "direction": 0,
+      "entry_stop": "7416",
+      "exit_stop": "7379",
+      "note": "auto-detected on shape C63:03: 1575 m loop, 16 m straight-line gap"
+    },
+    {
+      "name": "C63-d0-2",
+      "route": "C63",
+      "direction": 0,
+      "entry_stop": "19037",
+      "exit_stop": "15140",
+      "note": "auto-detected on shape C63:03: 1650 m loop, 250 m straight-line gap"
+    },
+    {
+      "name": "C85-d0-1",
+      "route": "C85",
+      "direction": 0,
+      "entry_stop": "13547",
+      "exit_stop": "7535",
+      "note": "auto-detected on shape C85:04: 8025 m loop, 2737 m straight-line gap"
+    },
+    {
+      "name": "C85-d1-2",
+      "route": "C85",
+      "direction": 1,
+      "entry_stop": "7530",
+      "exit_stop": "7082",
+      "note": "auto-detected on shape C85:52: 2675 m loop, 940 m straight-line gap"
+    },
+    {
+      "name": "C85-d1-3",
+      "route": "C85",
+      "direction": 1,
+      "entry_stop": "13542",
+      "exit_stop": "6209",
+      "note": "auto-detected on shape C85:52: 5000 m loop, 1009 m straight-line gap"
+    },
+    {
+      "name": "C87-d1-1",
+      "route": "C87",
+      "direction": 1,
+      "entry_stop": "11802",
+      "exit_stop": "7718",
+      "note": "auto-detected on shape C87:01: 8025 m loop, 3096 m straight-line gap"
+    },
+    {
+      "name": "D34-d0-1",
+      "route": "D34",
+      "direction": 0,
+      "entry_stop": "8034",
+      "exit_stop": "8278",
+      "note": "auto-detected on shape D34:03: 1600 m loop, 380 m straight-line gap"
+    },
+    {
+      "name": "D34-d1-2",
+      "route": "D34",
+      "direction": 1,
+      "entry_stop": "18599",
+      "exit_stop": "18795",
+      "note": "auto-detected on shape D34:52: 1500 m loop, 364 m straight-line gap"
+    },
+    {
+      "name": "D36-d0-1",
+      "route": "D36",
+      "direction": 0,
+      "entry_stop": "18377",
+      "exit_stop": "13442",
+      "note": "auto-detected on shape D36:03: 8025 m loop, 2648 m straight-line gap"
+    },
+    {
+      "name": "D36-d1-2",
+      "route": "D36",
+      "direction": 1,
+      "entry_stop": "7379",
+      "exit_stop": "18373",
+      "note": "auto-detected on shape D36:51: 8025 m loop, 2652 m straight-line gap"
+    },
+    {
+      "name": "D94-d1-1",
+      "route": "D94",
+      "direction": 1,
+      "entry_stop": "6679",
+      "exit_stop": "6684",
+      "note": "auto-detected on shape D94:51: 1625 m loop, 415 m straight-line gap"
+    },
+    {
+      "name": "D96-d0-1",
+      "route": "D96",
+      "direction": 0,
+      "entry_stop": "6994",
+      "exit_stop": "7649",
+      "note": "auto-detected on shape D96:05: 2500 m loop, 981 m straight-line gap"
+    },
+    {
+      "name": "D96-d1-2",
+      "route": "D96",
+      "direction": 1,
+      "entry_stop": "7551",
+      "exit_stop": "7283",
+      "note": "auto-detected on shape D96:52: 1225 m loop, 410 m straight-line gap"
+    },
+    {
+      "name": "F19-d0-1",
+      "route": "F19",
+      "direction": 0,
+      "entry_stop": "11886",
+      "exit_stop": "11894",
+      "note": "auto-detected on shape F19:01: 3000 m loop, 1198 m straight-line gap"
+    },
+    {
+      "name": "F19-d1-2",
+      "route": "F19",
+      "direction": 1,
+      "entry_stop": "11904",
+      "exit_stop": "11912",
+      "note": "auto-detected on shape F19:52: 3000 m loop, 1195 m straight-line gap"
+    },
+    {
+      "name": "F1X-d0-1",
+      "route": "F1X",
+      "direction": 0,
+      "entry_stop": "11720",
+      "exit_stop": "28257",
+      "note": "auto-detected on shape F1X:06: 2350 m loop, 844 m straight-line gap"
+    },
+    {
+      "name": "F1X-d0-2",
+      "route": "F1X",
+      "direction": 0,
+      "entry_stop": "21731",
+      "exit_stop": "21716",
+      "note": "auto-detected on shape F1X:06: 8025 m loop, 357 m straight-line gap"
+    },
+    {
+      "name": "F1X-d1-3",
+      "route": "F1X",
+      "direction": 1,
+      "entry_stop": "28256",
+      "exit_stop": "11656",
+      "note": "auto-detected on shape F1X:52: 3325 m loop, 855 m straight-line gap"
+    },
+    {
+      "name": "F1X-d1-4",
+      "route": "F1X",
+      "direction": 1,
+      "entry_stop": "21717",
+      "exit_stop": "21834",
+      "note": "auto-detected on shape F1X:51: 6975 m loop, 585 m straight-line gap"
+    },
+    {
+      "name": "F1X-d1-5",
+      "route": "F1X",
+      "direction": 1,
+      "entry_stop": "21717",
+      "exit_stop": "21722",
+      "note": "auto-detected on shape F1X:52: 8025 m loop, 401 m straight-line gap"
+    },
+    {
+      "name": "F23-d0-1",
+      "route": "F23",
+      "direction": 0,
+      "entry_stop": "1293",
+      "exit_stop": "1143",
+      "note": "auto-detected on shape F23:03: 750 m loop, 32 m straight-line gap"
+    },
+    {
+      "name": "F24-d0-1",
+      "route": "F24",
+      "direction": 0,
+      "entry_stop": "1293",
+      "exit_stop": "1143",
+      "note": "auto-detected on shape F24:03: 750 m loop, 32 m straight-line gap"
+    },
+    {
+      "name": "F26-d0-1",
+      "route": "F26",
+      "direction": 0,
+      "entry_stop": "2058",
+      "exit_stop": "1939",
+      "note": "auto-detected on shape F26:01: 7075 m loop, 1871 m straight-line gap"
+    },
+    {
+      "name": "F26-d1-2",
+      "route": "F26",
+      "direction": 1,
+      "entry_stop": "4124",
+      "exit_stop": "3885",
+      "note": "auto-detected on shape F26:51: 1000 m loop, 237 m straight-line gap"
+    },
+    {
+      "name": "F26-d1-3",
+      "route": "F26",
+      "direction": 1,
+      "entry_stop": "2006",
+      "exit_stop": "2074",
+      "note": "auto-detected on shape F26:51: 7125 m loop, 1839 m straight-line gap"
+    },
+    {
+      "name": "F28-d0-1",
+      "route": "F28",
+      "direction": 0,
+      "entry_stop": "913",
+      "exit_stop": "855",
+      "note": "auto-detected on shape F28:03: 8000 m loop, 19 m straight-line gap"
+    },
+    {
+      "name": "F28-d1-2",
+      "route": "F28",
+      "direction": 1,
+      "entry_stop": "13964",
+      "exit_stop": "13965",
+      "note": "auto-detected on shape F28:51: 600 m loop, 93 m straight-line gap"
+    },
+    {
+      "name": "F28-d1-3",
+      "route": "F28",
+      "direction": 1,
+      "entry_stop": "852",
+      "exit_stop": "934",
+      "note": "auto-detected on shape F28:51: 8025 m loop, 22 m straight-line gap"
+    },
+    {
+      "name": "F50-d0-1",
+      "route": "F50",
+      "direction": 0,
+      "entry_stop": "4110",
+      "exit_stop": "4155",
+      "note": "auto-detected on shape F50:06: 2250 m loop, 385 m straight-line gap"
+    },
+    {
+      "name": "F50-d0-2",
+      "route": "F50",
+      "direction": 0,
+      "entry_stop": "3833",
+      "exit_stop": "4011",
+      "note": "auto-detected on shape F50:06: 2700 m loop, 583 m straight-line gap"
+    },
+    {
+      "name": "F50-d1-3",
+      "route": "F50",
+      "direction": 1,
+      "entry_stop": "20455",
+      "exit_stop": "4118",
+      "note": "auto-detected on shape F50:53: 2250 m loop, 428 m straight-line gap"
+    },
+    {
+      "name": "F50-d1-4",
+      "route": "F50",
+      "direction": 1,
+      "entry_stop": "18587",
+      "exit_stop": "18544",
+      "note": "auto-detected on shape F50:53: 3175 m loop, 986 m straight-line gap"
+    },
+    {
+      "name": "F60-d0-1",
+      "route": "F60",
+      "direction": 0,
+      "entry_stop": "18783",
+      "exit_stop": "3511",
+      "note": "auto-detected on shape F60:03: 3250 m loop, 55 m straight-line gap"
+    },
+    {
+      "name": "F60-d0-2",
+      "route": "F60",
+      "direction": 0,
+      "entry_stop": "4001",
+      "exit_stop": "28708",
+      "note": "auto-detected on shape F60:03: 925 m loop, 36 m straight-line gap"
+    },
+    {
+      "name": "F60-d1-3",
+      "route": "F60",
+      "direction": 1,
+      "entry_stop": "13981",
+      "exit_stop": "17675",
+      "note": "auto-detected on shape F60:52: 1125 m loop, 5 m straight-line gap"
+    },
+    {
+      "name": "F60-d1-4",
+      "route": "F60",
+      "direction": 1,
+      "entry_stop": "3701",
+      "exit_stop": "18786",
+      "note": "auto-detected on shape F60:52: 4325 m loop, 543 m straight-line gap"
+    },
+    {
+      "name": "F61-d0-1",
+      "route": "F61",
+      "direction": 0,
+      "entry_stop": "18783",
+      "exit_stop": "3511",
+      "note": "auto-detected on shape F61:08: 3275 m loop, 56 m straight-line gap"
+    },
+    {
+      "name": "F61-d0-2",
+      "route": "F61",
+      "direction": 0,
+      "entry_stop": "3962",
+      "exit_stop": "28708",
+      "note": "auto-detected on shape F61:08: 925 m loop, 42 m straight-line gap"
+    },
+    {
+      "name": "F61-d0-3",
+      "route": "F61",
+      "direction": 0,
+      "entry_stop": "28713",
+      "exit_stop": "14394",
+      "note": "auto-detected on shape F61:08: 1150 m loop, 319 m straight-line gap"
+    },
+    {
+      "name": "F61-d1-4",
+      "route": "F61",
+      "direction": 1,
+      "entry_stop": "13981",
+      "exit_stop": "17675",
+      "note": "auto-detected on shape F61:52: 1125 m loop, 7 m straight-line gap"
+    },
+    {
+      "name": "F61-d1-5",
+      "route": "F61",
+      "direction": 1,
+      "entry_stop": "3701",
+      "exit_stop": "18786",
+      "note": "auto-detected on shape F61:52: 4300 m loop, 531 m straight-line gap"
+    },
+    {
+      "name": "F81-d1-1",
+      "route": "F81",
+      "direction": 1,
+      "entry_stop": "335",
+      "exit_stop": "413",
+      "note": "auto-detected on shape F81:52: 2600 m loop, 1003 m straight-line gap"
+    },
+    {
+      "name": "F83-d0-1",
+      "route": "F83",
+      "direction": 0,
+      "entry_stop": "321",
+      "exit_stop": "356",
+      "note": "auto-detected on shape F83:01: 5775 m loop, 2450 m straight-line gap"
+    },
+    {
+      "name": "F83-d1-2",
+      "route": "F83",
+      "direction": 1,
+      "entry_stop": "371",
+      "exit_stop": "312",
+      "note": "auto-detected on shape F83:52: 5750 m loop, 2469 m straight-line gap"
+    },
+    {
+      "name": "M22-d0-1",
+      "route": "M22",
+      "direction": 0,
+      "entry_stop": "15268",
+      "exit_stop": "21987",
+      "note": "auto-detected on shape M22:07: 1125 m loop, 21 m straight-line gap"
+    },
+    {
+      "name": "M22-d0-2",
+      "route": "M22",
+      "direction": 0,
+      "entry_stop": "11447",
+      "exit_stop": "11448",
+      "note": "auto-detected on shape M22:07: 625 m loop, 32 m straight-line gap"
+    },
+    {
+      "name": "M22-d1-3",
+      "route": "M22",
+      "direction": 1,
+      "entry_stop": "11493",
+      "exit_stop": "11438",
+      "note": "auto-detected on shape M22:51: 750 m loop, 18 m straight-line gap"
+    },
+    {
+      "name": "M22-d1-4",
+      "route": "M22",
+      "direction": 1,
+      "entry_stop": "10685",
+      "exit_stop": "28541",
+      "note": "auto-detected on shape M22:51: 1325 m loop, 378 m straight-line gap"
+    },
+    {
+      "name": "M42-d0-1",
+      "route": "M42",
+      "direction": 0,
+      "entry_stop": "27671",
+      "exit_stop": "18967",
+      "note": "auto-detected on shape M42:07: 1275 m loop, 16 m straight-line gap"
+    },
+    {
+      "name": "M42-d0-2",
+      "route": "M42",
+      "direction": 0,
+      "entry_stop": "10797",
+      "exit_stop": "28514",
+      "note": "auto-detected on shape M42:07: 3350 m loop, 825 m straight-line gap"
+    },
+    {
+      "name": "M42-d0-3",
+      "route": "M42",
+      "direction": 0,
+      "entry_stop": "10474",
+      "exit_stop": "13568",
+      "note": "auto-detected on shape M42:07: 750 m loop, 84 m straight-line gap"
+    },
+    {
+      "name": "M42-d1-4",
+      "route": "M42",
+      "direction": 1,
+      "entry_stop": "10376",
+      "exit_stop": "10474",
+      "note": "auto-detected on shape M42:54: 825 m loop, 13 m straight-line gap"
+    },
+    {
+      "name": "M42-d1-5",
+      "route": "M42",
+      "direction": 1,
+      "entry_stop": "28524",
+      "exit_stop": "10774",
+      "note": "auto-detected on shape M42:54: 3300 m loop, 789 m straight-line gap"
+    },
+    {
+      "name": "M42-d1-6",
+      "route": "M42",
+      "direction": 1,
+      "entry_stop": "28528",
+      "exit_stop": "18966",
+      "note": "auto-detected on shape M42:54: 1150 m loop, 25 m straight-line gap"
+    },
+    {
+      "name": "M44-d0-1",
+      "route": "M44",
+      "direction": 0,
+      "entry_stop": "10691",
+      "exit_stop": "10353",
+      "note": "auto-detected on shape M44:08: 7075 m loop, 2819 m straight-line gap"
+    },
+    {
+      "name": "M44-d0-2",
+      "route": "M44",
+      "direction": 0,
+      "entry_stop": "27671",
+      "exit_stop": "18967",
+      "note": "auto-detected on shape M44:08: 1250 m loop, 9 m straight-line gap"
+    },
+    {
+      "name": "M44-d1-3",
+      "route": "M44",
+      "direction": 1,
+      "entry_stop": "10926",
+      "exit_stop": "18966",
+      "note": "auto-detected on shape M44:54: 1200 m loop, 50 m straight-line gap"
+    },
+    {
+      "name": "M44-d1-4",
+      "route": "M44",
+      "direction": 1,
+      "entry_stop": "10359",
+      "exit_stop": "28620",
+      "note": "auto-detected on shape M44:54: 7125 m loop, 2872 m straight-line gap"
+    },
+    {
+      "name": "M52-d0-1",
+      "route": "M52",
+      "direction": 0,
+      "entry_stop": "11201",
+      "exit_stop": "11205",
+      "note": "auto-detected on shape M52:07: 1725 m loop, 29 m straight-line gap"
+    },
+    {
+      "name": "M52-d0-2",
+      "route": "M52",
+      "direction": 0,
+      "entry_stop": "11263",
+      "exit_stop": "15652",
+      "note": "auto-detected on shape M52:08: 7750 m loop, 2894 m straight-line gap"
+    },
+    {
+      "name": "M52-d1-3",
+      "route": "M52",
+      "direction": 1,
+      "entry_stop": "11201",
+      "exit_stop": "18124",
+      "note": "auto-detected on shape M52:51: 1750 m loop, 3 m straight-line gap"
+    },
+    {
+      "name": "M52-d1-4",
+      "route": "M52",
+      "direction": 1,
+      "entry_stop": "28247",
+      "exit_stop": "15596",
+      "note": "auto-detected on shape M52:52: 1150 m loop, 194 m straight-line gap"
+    },
+    {
+      "name": "P12-d0-1",
+      "route": "P12",
+      "direction": 0,
+      "entry_stop": "10714",
+      "exit_stop": "18798",
+      "note": "auto-detected on shape P12:03: 2350 m loop, 965 m straight-line gap"
+    },
+    {
+      "name": "P12-d0-2",
+      "route": "P12",
+      "direction": 0,
+      "entry_stop": "14732",
+      "exit_stop": "14699",
+      "note": "auto-detected on shape P12:03: 8025 m loop, 1319 m straight-line gap"
+    },
+    {
+      "name": "P12-d1-3",
+      "route": "P12",
+      "direction": 1,
+      "entry_stop": "18799",
+      "exit_stop": "20428",
+      "note": "auto-detected on shape P12:51: 2350 m loop, 970 m straight-line gap"
+    },
+    {
+      "name": "P14-d0-1",
+      "route": "P14",
+      "direction": 0,
+      "entry_stop": "15167",
+      "exit_stop": "12158",
+      "note": "auto-detected on shape P14:03: 3450 m loop, 595 m straight-line gap"
+    },
+    {
+      "name": "P14-d0-2",
+      "route": "P14",
+      "direction": 0,
+      "entry_stop": "9857",
+      "exit_stop": "28667",
+      "note": "auto-detected on shape P14:03: 600 m loop, 88 m straight-line gap"
+    },
+    {
+      "name": "P14-d1-3",
+      "route": "P14",
+      "direction": 1,
+      "entry_stop": "28668",
+      "exit_stop": "9859",
+      "note": "auto-detected on shape P14:51: 600 m loop, 86 m straight-line gap"
+    },
+    {
+      "name": "P14-d1-4",
+      "route": "P14",
+      "direction": 1,
+      "entry_stop": "9542",
+      "exit_stop": "9061",
+      "note": "auto-detected on shape P14:51: 3375 m loop, 625 m straight-line gap"
+    },
+    {
+      "name": "P15-d0-1",
+      "route": "P15",
+      "direction": 0,
+      "entry_stop": "9381",
+      "exit_stop": "9705",
+      "note": "auto-detected on shape P15:03: 3100 m loop, 1341 m straight-line gap"
+    },
+    {
+      "name": "P15-d1-2",
+      "route": "P15",
+      "direction": 1,
+      "entry_stop": "9733",
+      "exit_stop": "9376",
+      "note": "auto-detected on shape P15:51: 3075 m loop, 1285 m straight-line gap"
+    },
+    {
+      "name": "P16-d0-1",
+      "route": "P16",
+      "direction": 0,
+      "entry_stop": "9381",
+      "exit_stop": "9705",
+      "note": "auto-detected on shape P16:03: 3100 m loop, 1342 m straight-line gap"
+    },
+    {
+      "name": "P16-d1-2",
+      "route": "P16",
+      "direction": 1,
+      "entry_stop": "9733",
+      "exit_stop": "9376",
+      "note": "auto-detected on shape P16:52: 3075 m loop, 1285 m straight-line gap"
+    },
+    {
+      "name": "P20-d0-1",
+      "route": "P20",
+      "direction": 0,
+      "entry_stop": "12135",
+      "exit_stop": "15188",
+      "note": "auto-detected on shape P20:07: 8025 m loop, 2768 m straight-line gap"
+    },
+    {
+      "name": "P20-d0-2",
+      "route": "P20",
+      "direction": 0,
+      "entry_stop": "9942",
+      "exit_stop": "12101",
+      "note": "auto-detected on shape P20:07: 7100 m loop, 2459 m straight-line gap"
+    },
+    {
+      "name": "P20-d0-3",
+      "route": "P20",
+      "direction": 0,
+      "entry_stop": "9942",
+      "exit_stop": "9986",
+      "note": "auto-detected on shape P20:08: 2750 m loop, 448 m straight-line gap"
+    },
+    {
+      "name": "P20-d1-4",
+      "route": "P20",
+      "direction": 1,
+      "entry_stop": "12102",
+      "exit_stop": "9935",
+      "note": "auto-detected on shape P20:51: 7250 m loop, 2474 m straight-line gap"
+    },
+    {
+      "name": "P20-d1-5",
+      "route": "P20",
+      "direction": 1,
+      "entry_stop": "17416",
+      "exit_stop": "9227",
+      "note": "auto-detected on shape P20:51: 8025 m loop, 2799 m straight-line gap"
+    },
+    {
+      "name": "P20-d1-6",
+      "route": "P20",
+      "direction": 1,
+      "entry_stop": "9984",
+      "exit_stop": "9935",
+      "note": "auto-detected on shape P20:52: 2825 m loop, 404 m straight-line gap"
+    },
+    {
+      "name": "P21-d0-1",
+      "route": "P21",
+      "direction": 0,
+      "entry_stop": "8953",
+      "exit_stop": "8992",
+      "note": "auto-detected on shape P21:05: 1150 m loop, 47 m straight-line gap"
+    },
+    {
+      "name": "P21-d0-2",
+      "route": "P21",
+      "direction": 0,
+      "entry_stop": "9556",
+      "exit_stop": "19064",
+      "note": "auto-detected on shape P21:05: 875 m loop, 16 m straight-line gap"
+    },
+    {
+      "name": "P21-d0-3",
+      "route": "P21",
+      "direction": 0,
+      "entry_stop": "9875",
+      "exit_stop": "16968",
+      "note": "auto-detected on shape P21:05: 5950 m loop, 1087 m straight-line gap"
+    },
+    {
+      "name": "P21-d0-4",
+      "route": "P21",
+      "direction": 0,
+      "entry_stop": "17365",
+      "exit_stop": "10285",
+      "note": "auto-detected on shape P21:05: 600 m loop, 90 m straight-line gap"
+    },
+    {
+      "name": "P21-d1-5",
+      "route": "P21",
+      "direction": 1,
+      "entry_stop": "17366",
+      "exit_stop": "17373",
+      "note": "auto-detected on shape P21:51: 600 m loop, 98 m straight-line gap"
+    },
+    {
+      "name": "P21-d1-6",
+      "route": "P21",
+      "direction": 1,
+      "entry_stop": "10109",
+      "exit_stop": "9874",
+      "note": "auto-detected on shape P21:51: 5950 m loop, 1072 m straight-line gap"
+    },
+    {
+      "name": "P21-d1-7",
+      "route": "P21",
+      "direction": 1,
+      "entry_stop": "15161",
+      "exit_stop": "9563",
+      "note": "auto-detected on shape P21:51: 900 m loop, 22 m straight-line gap"
+    },
+    {
+      "name": "P32-d0-1",
+      "route": "P32",
+      "direction": 0,
+      "entry_stop": "27961",
+      "exit_stop": "15010",
+      "note": "auto-detected on shape P32:03: 4325 m loop, 1223 m straight-line gap"
+    },
+    {
+      "name": "P32-d1-2",
+      "route": "P32",
+      "direction": 1,
+      "entry_stop": "16881",
+      "exit_stop": "28282",
+      "note": "auto-detected on shape P32:51: 4300 m loop, 1279 m straight-line gap"
+    },
+    {
+      "name": "P41-d0-1",
+      "route": "P41",
+      "direction": 0,
+      "entry_stop": "14740",
+      "exit_stop": "7045",
+      "note": "auto-detected on shape P41:03: 1675 m loop, 601 m straight-line gap"
+    },
+    {
+      "name": "P41-d0-2",
+      "route": "P41",
+      "direction": 0,
+      "entry_stop": "29012",
+      "exit_stop": "28196",
+      "note": "auto-detected on shape P41:03: 3750 m loop, 11 m straight-line gap"
+    },
+    {
+      "name": "P41-d1-3",
+      "route": "P41",
+      "direction": 1,
+      "entry_stop": "29097",
+      "exit_stop": "7390",
+      "note": "auto-detected on shape P41:51: 2375 m loop, 931 m straight-line gap"
+    },
+    {
+      "name": "P42-d0-1",
+      "route": "P42",
+      "direction": 0,
+      "entry_stop": "7753",
+      "exit_stop": "28574",
+      "note": "auto-detected on shape P42:07: 3650 m loop, 9 m straight-line gap"
+    },
+    {
+      "name": "P42-d1-2",
+      "route": "P42",
+      "direction": 1,
+      "entry_stop": "29067",
+      "exit_stop": "7619",
+      "note": "auto-detected on shape P42:52: 3675 m loop, 9 m straight-line gap"
+    },
+    {
+      "name": "P61-d0-1",
+      "route": "P61",
+      "direction": 0,
+      "entry_stop": "2493",
+      "exit_stop": "3110",
+      "note": "auto-detected on shape P61:03: 5600 m loop, 1972 m straight-line gap"
+    },
+    {
+      "name": "P61-d0-2",
+      "route": "P61",
+      "direction": 0,
+      "entry_stop": "5016",
+      "exit_stop": "28981",
+      "note": "auto-detected on shape P61:03: 1450 m loop, 359 m straight-line gap"
+    },
+    {
+      "name": "P61-d1-3",
+      "route": "P61",
+      "direction": 1,
+      "entry_stop": "28982",
+      "exit_stop": "5024",
+      "note": "auto-detected on shape P61:51: 1400 m loop, 331 m straight-line gap"
+    },
+    {
+      "name": "P61-d1-4",
+      "route": "P61",
+      "direction": 1,
+      "entry_stop": "3191",
+      "exit_stop": "2700",
+      "note": "auto-detected on shape P61:51: 5650 m loop, 1988 m straight-line gap"
+    },
+    {
+      "name": "P62-d0-1",
+      "route": "P62",
+      "direction": 0,
+      "entry_stop": "4733",
+      "exit_stop": "5531",
+      "note": "auto-detected on shape P62:05: 7150 m loop, 1214 m straight-line gap"
+    },
+    {
+      "name": "P62-d1-2",
+      "route": "P62",
+      "direction": 1,
+      "entry_stop": "5598",
+      "exit_stop": "4714",
+      "note": "auto-detected on shape P62:51: 7800 m loop, 1210 m straight-line gap"
+    },
+    {
+      "name": "P63-d1-1",
+      "route": "P63",
+      "direction": 1,
+      "entry_stop": "14654",
+      "exit_stop": "4872",
+      "note": "auto-detected on shape P63:51: 1075 m loop, 23 m straight-line gap"
+    },
+    {
+      "name": "P66-d0-1",
+      "route": "P66",
+      "direction": 0,
+      "entry_stop": "15103",
+      "exit_stop": "15129",
+      "note": "auto-detected on shape P66:03: 2300 m loop, 652 m straight-line gap"
+    },
+    {
+      "name": "P66-d0-2",
+      "route": "P66",
+      "direction": 0,
+      "entry_stop": "15103",
+      "exit_stop": "15070",
+      "note": "auto-detected on shape P66:04: 3625 m loop, 1216 m straight-line gap"
+    },
+    {
+      "name": "P66-d1-3",
+      "route": "P66",
+      "direction": 1,
+      "entry_stop": "15128",
+      "exit_stop": "16747",
+      "note": "auto-detected on shape P66:51: 2350 m loop, 641 m straight-line gap"
+    },
+    {
+      "name": "P66-d1-4",
+      "route": "P66",
+      "direction": 1,
+      "entry_stop": "2754",
+      "exit_stop": "16747",
+      "note": "auto-detected on shape P66:52: 3625 m loop, 1197 m straight-line gap"
+    },
+    {
+      "name": "P72-d0-1",
+      "route": "P72",
+      "direction": 0,
+      "entry_stop": "5813",
+      "exit_stop": "5873",
+      "note": "auto-detected on shape P72:01: 3975 m loop, 35 m straight-line gap"
+    },
+    {
+      "name": "P72-d1-2",
+      "route": "P72",
+      "direction": 1,
+      "entry_stop": "5893",
+      "exit_stop": "5839",
+      "note": "auto-detected on shape P72:52: 4100 m loop, 16 m straight-line gap"
+    },
+    {
+      "name": "P73-d1-1",
+      "route": "P73",
+      "direction": 1,
+      "entry_stop": "14848",
+      "exit_stop": "18782",
+      "note": "auto-detected on shape P73:51: 3650 m loop, 1347 m straight-line gap"
+    },
+    {
+      "name": "P87-d0-1",
+      "route": "P87",
+      "direction": 0,
+      "entry_stop": "2247",
+      "exit_stop": "16311",
+      "note": "auto-detected on shape P87:03: 1300 m loop, 325 m straight-line gap"
+    },
+    {
+      "name": "P87-d1-2",
+      "route": "P87",
+      "direction": 1,
+      "entry_stop": "16302",
+      "exit_stop": "2256",
+      "note": "auto-detected on shape P87:52: 1300 m loop, 335 m straight-line gap"
+    },
+    {
+      "name": "P90-d0-1",
+      "route": "P90",
+      "direction": 0,
+      "entry_stop": "19305",
+      "exit_stop": "780",
+      "note": "auto-detected on shape P90:08: 7650 m loop, 21 m straight-line gap"
+    },
+    {
+      "name": "P90-d1-2",
+      "route": "P90",
+      "direction": 1,
+      "entry_stop": "783",
+      "exit_stop": "19269",
+      "note": "auto-detected on shape P90:52: 600 m loop, 47 m straight-line gap"
+    },
+    {
+      "name": "P90-d1-3",
+      "route": "P90",
+      "direction": 1,
+      "entry_stop": "19269",
+      "exit_stop": "19083",
+      "note": "auto-detected on shape P90:52: 4475 m loop, 179 m straight-line gap"
+    },
+    {
+      "name": "P93-d0-1",
+      "route": "P93",
+      "direction": 0,
+      "entry_stop": "1376",
+      "exit_stop": "14628",
+      "note": "auto-detected on shape P93:06: 7550 m loop, 1323 m straight-line gap"
+    },
+    {
+      "name": "P93-d1-2",
+      "route": "P93",
+      "direction": 1,
+      "entry_stop": "1595",
+      "exit_stop": "14616",
+      "note": "auto-detected on shape P93:52: 7525 m loop, 1325 m straight-line gap"
+    },
+    {
+      "name": "P94-d0-1",
+      "route": "P94",
+      "direction": 0,
+      "entry_stop": "960",
+      "exit_stop": "1344",
+      "note": "auto-detected on shape P94:03: 2450 m loop, 531 m straight-line gap"
+    },
+    {
+      "name": "P94-d0-2",
+      "route": "P94",
+      "direction": 0,
+      "entry_stop": "1376",
+      "exit_stop": "14628",
+      "note": "auto-detected on shape P94:03: 7550 m loop, 1328 m straight-line gap"
+    },
+    {
+      "name": "P94-d1-3",
+      "route": "P94",
+      "direction": 1,
+      "entry_stop": "1595",
+      "exit_stop": "14616",
+      "note": "auto-detected on shape P94:51: 7525 m loop, 1319 m straight-line gap"
+    },
+    {
+      "name": "P94-d1-4",
+      "route": "P94",
+      "direction": 1,
+      "entry_stop": "1341",
+      "exit_stop": "1214",
+      "note": "auto-detected on shape P94:51: 2400 m loop, 527 m straight-line gap"
+    },
+    {
+      "name": "P94-d1-5",
+      "route": "P94",
+      "direction": 1,
+      "entry_stop": "783",
+      "exit_stop": "19269",
+      "note": "auto-detected on shape P94:51: 600 m loop, 49 m straight-line gap"
+    },
+    {
+      "name": "P96-d0-1",
+      "route": "P96",
+      "direction": 0,
+      "entry_stop": "691",
+      "exit_stop": "16551",
+      "note": "auto-detected on shape P96:04: 6375 m loop, 2262 m straight-line gap"
+    },
+    {
+      "name": "P96-d1-2",
+      "route": "P96",
+      "direction": 1,
+      "entry_stop": "16553",
+      "exit_stop": "729",
+      "note": "auto-detected on shape P96:05: 6425 m loop, 2264 m straight-line gap"
+    },
+    {
+      "name": "P97-d0-1",
+      "route": "P97",
+      "direction": 0,
+      "entry_stop": "187",
+      "exit_stop": "403",
+      "note": "auto-detected on shape P97:03: 4975 m loop, 1818 m straight-line gap"
+    },
+    {
+      "name": "P97-d0-2",
+      "route": "P97",
+      "direction": 0,
+      "entry_stop": "18429",
+      "exit_stop": "958",
+      "note": "auto-detected on shape P97:03: 1350 m loop, 427 m straight-line gap"
+    },
+    {
+      "name": "P97-d1-3",
+      "route": "P97",
+      "direction": 1,
+      "entry_stop": "970",
+      "exit_stop": "18845",
+      "note": "auto-detected on shape P97:51: 600 m loop, 65 m straight-line gap"
+    },
+    {
+      "name": "P97-d1-4",
+      "route": "P97",
+      "direction": 1,
+      "entry_stop": "406",
+      "exit_stop": "186",
+      "note": "auto-detected on shape P97:51: 5000 m loop, 1826 m straight-line gap"
+    }
+  ]
+}

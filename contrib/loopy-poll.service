@@ -1,0 +1,23 @@
+# systemd user unit: keeps `loopy poll` running across logouts and restarts it on crash.
+#
+#   cp contrib/loopy-poll.service ~/.config/systemd/user/
+#   # edit ExecStart/WorkingDirectory paths, then put the key in ~/.config/loopy.env:
+#   #   WMATA_API_KEY=xxxxxxxx
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now loopy-poll
+#   loginctl enable-linger $USER      # keep running while logged out
+#   journalctl --user -u loopy-poll -f
+[Unit]
+Description=loopy: record WMATA bus GTFS-RT vehicle positions
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=%h/.config/loopy.env
+WorkingDirectory=%h/Documents/Metro/loopy
+ExecStart=%h/Documents/Metro/loopy/loopy poll -data %h/Documents/Metro/loopy/data
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=default.target
