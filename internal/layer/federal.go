@@ -422,7 +422,7 @@ func (r *Run) federal(st *stage, loc *locator) error {
 	// --- 5b: the sites, and what LODES already has on their blocks (so an added
 	// headcount does not double what LODES placed).
 	st.section("5b Federal sites")
-	for _, name := range []string{"federal_campuses.csv", "excluded_federal.csv", "military.csv"} {
+	for _, name := range []string{"federal_campuses.csv", "excluded_federal.csv", "military.csv", "non_ui_employers.csv"} {
 		rows, err := c.ReadInput(r.Inputs, name)
 		if err != nil {
 			return err
@@ -439,7 +439,7 @@ func (r *Run) federal(st *stage, loc *locator) error {
 				lines = append(lines, fmt.Sprintf("%s: outside the table's blocks", firstNonEmpty(row["site_name"], row["installation"])))
 				continue
 			}
-			lines = append(lines, fmt.Sprintf("%s: block %s has %.0f LODES federal jobs of %.0f", firstNonEmpty(row["site_name"], row["installation"]), b, st.raw.Get(b, "JT04_C000"), st.raw.Get(b, "JT00_C000")))
+			lines = append(lines, fmt.Sprintf("%s: block %s has %.0f LODES federal jobs of %.0f (within 200 m: %.0f of %.0f)", firstNonEmpty(row["site_name"], row["installation"]), b, st.raw.Get(b, "JT04_C000"), st.raw.Get(b, "JT00_C000"), r.nearSum(st, lon, lat, "JT04_C000"), r.nearSum(st, lon, lat, "JT00_C000")))
 		}
 		if len(lines) == 0 {
 			st.note(name + ": no located rows yet.")
@@ -908,4 +908,22 @@ func (r *Run) uncoveredFederal(st *stage, onSite map[string]bool, sites []geo.XY
 		}
 		fmt.Fprintf(&st.md, "| %s | %.0f | %.0f | %s | %s |\n", b.id, b.v, st.raw.Get(b.id, "JT00_C000"), mdEsc(in), mdEsc(near))
 	}
+}
+
+// nearSum totals a raw column over blocks whose internal point is within 200 m of a
+// point: what LODES already places around a site, so an added headcount is not counted
+// twice.
+func (r *Run) nearSum(st *stage, lon, lat float64, col string) float64 {
+	p := [2]float64{lon, lat}
+	var s float64
+	for i, id := range st.raw.IDs {
+		q := st.b.Pt[id]
+		if math.Abs(q[1]-lat) > 0.003 || math.Abs(q[0]-lon) > 0.004 {
+			continue
+		}
+		if dist(p, q) <= 200 {
+			s += st.raw.Col(col)[i]
+		}
+	}
+	return s
 }
