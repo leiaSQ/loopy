@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/leiaSQ/loopy/internal/geo"
 )
 
 // Phase 5: federal jobs. LODES places OPM-reported civilians; it has no military, and
@@ -323,8 +325,15 @@ func (r *Run) federal(st *stage, fp *footprints) error {
 			fmt.Fprintf(&st.md, "| %s | %.0f | %.0f | %s | %.0f%% |\n", cty, lodes, o, ratio, 100*top/math.Max(lodes, 1))
 		}
 	}
-	iolpNote := r.iolpStatus()
-	st.note(iolpNote)
+	st.note(r.iolpStatus())
+	iolp, err := r.loadIOLP()
+	if err != nil {
+		return err
+	}
+	cover, err := r.federalCoverage(st, iolp, opm)
+	if err != nil {
+		return err
+	}
 	decision := "not decided (federal.replace_lodes_placement is null): LODES federal placement is kept"
 	if p := c.Federal.ReplaceLODESPlacement; p != nil && *p {
 		decision = "replace: federal placement is rebuilt from buildings (5c)"
@@ -332,7 +341,7 @@ func (r *Run) federal(st *stage, fp *footprints) error {
 		decision = "keep: LODES federal placement stays; only missing agencies are added"
 	}
 	st.note("Decision: " + decision + ".")
-	st.note("Recommendation: keep (false) for now. Rebuilding needs a federal building layer with floor area, and IOLP is not usable yet; with only the hand-listed campuses, every federal job in a county would be pushed onto a dozen sites. OPM's located totals are close to LODES in DC and Maryland, and the large gaps (Defense civilians, intelligence agencies, courts, the Postal Service) are holes, not misplacements, which 5d fills either way. Revisit when IOLP is in.")
+	st.note("Recommendation: " + cover + ".")
 
 	// --- 5b: the sites, and what LODES already has on their blocks (so an added
 	// headcount does not double what LODES placed).
@@ -484,11 +493,25 @@ func (r *Run) replaceFederal(st *stage, opm *opmTotals) error {
 		}
 		byCounty[b[:5]] = append(byCounty[b[:5]], s)
 	}
+	iolp, err := r.loadIOLP()
+	if err != nil {
+		return err
+	}
+	for _, x := range iolp {
+		if x.Occupied() <= 0 {
+			continue
+		}
+		b := st.ix.At(x.Lon, x.Lat)
+		if b == "" || !r.Cfg.InStudyArea(b) {
+			continue
+		}
+		byCounty[b[:5]] = append(byCounty[b[:5]], site{name: "IOLP " + x.ID, block: b, conf: "med", sqft: x.Occupied()})
+	}
 	if len(calib) > 0 {
 		st.note(fmt.Sprintf("Implied floor area per worker at sites with known headcounts (config usf_per_worker %.0f): %s.", r.Cfg.Federal.USFPerWorker, strings.Join(calib, "; ")))
 	}
-	if r.Cfg.Federal.IOLPCols == nil || len(r.Cfg.Federal.IOLPCols) == 0 {
-		st.note("IOLP buildings are not mapped (federal.iolp_cols), so only federal_campuses.csv sites receive jobs.")
+	if iolp == nil {
+		st.note("No IOLP buildings, so only federal_campuses.csv sites receive jobs.")
 	}
 	src := "OPM Federal Workforce Data " + opm.Month
 	for _, cty := range r.Cfg.StudyCounties {
@@ -584,7 +607,17 @@ func (r *Run) iolpStatus() string {
 		slices.Sort(names)
 		return "GSA IOLP files are present (" + strings.Join(names, ", ") + ") but federal.iolp_cols is empty: inspect their columns and map them before Phase 5 uses them."
 	}
-	return "GSA IOLP: mapped."
+	b, err := r.loadIOLP()
+	if err != nil {
+		return "GSA IOLP: " + err.Error()
+	}
+	var known int
+	for _, x := range b {
+		if x.VacantKnown {
+			known++
+		}
+	}
+	return fmt.Sprintf("GSA IOLP: %d buildings with coordinates (vacancy known for %d; elsewhere all rentable area counts as occupied). IOLP has no agency or tenant field, and agency-owned campuses are not in it.", len(b), known)
 }
 
 func firstNonEmpty(s ...string) string {
@@ -594,4 +627,72 @@ func firstNonEmpty(s ...string) string {
 		}
 	}
 	return ""
+}
+
+// federalCoverage measures, per county, how much of LODES's federal employment sits on
+// or next to a known federal building (IOLP or a located input site), and how IOLP's
+// floor area compares with OPM's workers. It writes the table and returns the
+// recommendation the numbers support.
+func (r *Run) federalCoverage(st *stage, iolp []iolpBuilding, opm *opmTotals) (string, error) {
+	c := r.Cfg
+	sites, _ := r.federalSites()
+	if len(sites) == 0 {
+		return "keep (false): no federal buildings are known yet, so there is nothing to rebuild placement from", nil
+	}
+	pts := make([]geo.XY, len(sites))
+	for i, s := range sites {
+		pts[i] = geo.ToUTM(s.Pt[0], s.Pt[1])
+	}
+	onSite := map[string]bool{}
+	for _, s := range sites {
+		if b := st.ix.At(s.Pt[0], s.Pt[1]); b != "" {
+			onSite[b] = true
+		}
+	}
+	const near = 200.0 // m: a campus's workers can sit on the blocks around its point
+	rsf := map[string]float64{}
+	nb := map[string]int{}
+	for _, x := range iolp {
+		if b := st.ix.At(x.Lon, x.Lat); b != "" {
+			rsf[b[:5]] += x.Occupied()
+			nb[b[:5]]++
+		}
+	}
+	st.md.WriteString("\n| county | IOLP buildings | IOLP occupied RSF | LODES JT04 | share of JT04 on or within 200 m of a known federal site | RSF per OPM located worker |\n|---|---|---|---|---|---|\n")
+	var worst []string
+	for _, cty := range c.StudyCounties {
+		var all, covered float64
+		for i, id := range st.raw.IDs {
+			v := st.raw.Col("JT04_C000")[i]
+			if id[:5] != cty || v <= 0 {
+				continue
+			}
+			all += v
+			if onSite[id] {
+				covered += v
+				continue
+			}
+			p := geo.ToUTM(st.b.Pt[id][0], st.b.Pt[id][1])
+			for _, q := range pts {
+				if geo.Dist(p, q) <= near {
+					covered += v
+					break
+				}
+			}
+		}
+		share := covered / max(all, 1)
+		per := "-"
+		if opm != nil && opm.county(cty) > 0 {
+			per = fmt.Sprintf("%.0f", rsf[cty]/opm.county(cty))
+		}
+		fmt.Fprintf(&st.md, "| %s | %d | %.0f | %.0f | %.0f%% | %s |\n", cty, nb[cty], rsf[cty], all, 100*share, per)
+		if all >= 1000 && share < 0.6 {
+			worst = append(worst, fmt.Sprintf("%s (%.0f%%)", cty, 100*share))
+		}
+	}
+	st.note("RSF per OPM worker is only indicative: OPM's county total includes workers on agency-owned campuses that IOLP does not list, and IOLP rentable area includes common space.")
+	if len(worst) == 0 {
+		return "keep (false). In every county with 1,000+ LODES federal jobs, at least 60% of them sit on or within 200 m of a known federal building, so LODES's placement agrees with where the buildings are; the gaps are agencies and workers LODES lacks altogether, which 5d adds", nil
+	}
+	return "look at " + strings.Join(worst, ", ") + " before deciding: there, under 60% of LODES federal jobs sit on or near a known federal building (IOLP plus your located campuses). Locate the missing campuses in federal_campuses.csv first; if the share stays low, replace (true) moves those counties' federal jobs onto buildings by floor area", nil
 }

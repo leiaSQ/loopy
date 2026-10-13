@@ -425,9 +425,9 @@ func (r *Run) namedPlaces() ([]place, []string, error) {
 	return out, notes, nil
 }
 
-// federalSites are the federal locations known so far: the user's campus and
-// excluded-agency lists where lat/lon are filled. IOLP is added once its layout is
-// inspected (Phase 5); the note says what is missing.
+// federalSites are the federal locations known: GSA IOLP buildings, and the user's
+// campus and excluded-agency lists where lat/lon are filled. The note says what is
+// missing, or "" when IOLP is in.
 func (r *Run) federalSites() ([]place, string) {
 	var out []place
 	for _, name := range []string{"federal_campuses.csv", "excluded_federal.csv"} {
@@ -443,16 +443,17 @@ func (r *Run) federalSites() ([]place, string) {
 			}
 		}
 	}
-	var missing []string
-	if files, _ := listFiles(r.dirs.Raw(filepath.Join("manual", "gsa_iolp"))); len(files) == 0 {
-		missing = append(missing, "GSA IOLP is not downloaded")
-	} else {
-		missing = append(missing, "GSA IOLP buildings are read in Phase 5")
+	iolp, err := r.loadIOLP()
+	switch {
+	case err != nil:
+		return out, "GSA IOLP could not be read: " + err.Error()
+	case iolp == nil:
+		return out, "federal buildings known only from your input CSVs: " + r.iolpStatus()
 	}
-	if len(out) == 0 {
-		missing = append(missing, "federal_campuses.csv has no located sites yet")
+	for _, b := range iolp {
+		out = append(out, place{Kind: "federal", Name: fmt.Sprintf("IOLP %s %s (%s, %.0f RSF)", b.ID, b.Address, strings.ToLower(b.Occupancy), b.RSF), ID: b.ID, Pt: [2]float64{b.Lon, b.Lat}})
 	}
-	return out, "federal buildings known only from your input CSVs: " + strings.Join(missing, "; ")
+	return out, ""
 }
 
 // suggestEmployer guesses who a lump belongs to from what is on the block: a district

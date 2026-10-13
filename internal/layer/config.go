@@ -144,9 +144,10 @@ type Federal struct {
 	// agency (code), agency_name, state (abbreviation), county (3-digit code), count,
 	// month (snapshot yyyymm).
 	OPMCols map[string]string `json:"opm_cols"`
-	// IOLPCols names the GSA IOLP columns once the file has been inspected. Keys: name,
-	// lat, lon, sqft; optional agency, owned_leased. Empty means not mapped yet: Phase 5
-	// then lists the file's columns and uses only federal_campuses.csv.
+	// IOLPCols names the GSA IOLP map export's columns (one CSV per state in
+	// raw/manual/gsa_iolp). Keys: id, address, lat, lon, sqft (rentable), vacant_sqft,
+	// occupancy (owned/leased). Empty means not mapped: only federal_campuses.csv is
+	// used.
 	IOLPCols map[string]string `json:"iolp_cols"`
 }
 

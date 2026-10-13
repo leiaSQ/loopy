@@ -118,7 +118,15 @@
       "count": "count",
       "month": "snapshot_yyyymm"
     },
-    "iolp_cols": {}
+    "iolp_cols": {
+      "id": "LOCATION_CODE",
+      "address": "STREET_ADDRESS",
+      "lat": "Latitude",
+      "lon": "Longitude",
+      "sqft": "BUILDING_RSF",
+      "vacant_sqft": "BLD_VACANT_RSF",
+      "occupancy": "Occupancy_Right_Desc"
+    }
   },
   "raking": {
     "enabled": true,
