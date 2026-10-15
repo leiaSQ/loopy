@@ -30,6 +30,10 @@ contrib/poll-when-keyed.sh &        # or install contrib/loopy-poll.service
 ./loopy rail fetch                  # feeder operators' bus GTFS (rate-capped)
 ./loopy rail -csv stations.csv      # station pairs before/after the plan in rail.json
 ./loopy rail pair "Columbia Heights" Rosslyn
+./loopy rail stage                  # construction order at a fixed rate of track a year
+./loopy rail table                  # score every buildable set of projects once (~1 h, resumable)
+./loopy rail -svg plans.svg stage   # the three best schedules, drawn as team timelines
+./loopy rail -out site web          # the planning page (static; see "Publishing the planner")
 ```
 
 Everything goes under `data/` (`-data` to move it). The API key lives outside the repo.
@@ -78,6 +82,32 @@ Ride On, TheBus, Fairfax Connector, ART, DASH, CUE and Loudoun (`loopy rail fetc
 `RAIL_EXTENSIONS.md` summarises what each extension of the current plan adds. The plan's geometry is read from the ArcGIS geodatabase named in `rail.json`
 by `loopy rail import`; the Inner Loop's stations, placed by hand, are in
 `rail/inner_loop_stations.csv`. `loopy -h rail` has the method and its limits.
+
+## Publishing the planner
+
+`loopy rail web` writes a static page into `site/`: `index.html`, `data.js` (the projects,
+default assumptions and the table of pairs) and `plan.js` (the staging search compiled to
+WebAssembly from `cmd/loopyweb`). Visitors set the schedule, money, unit costs and growth;
+the browser finds and draws the three best plans. Nothing runs on a server, so any static
+host works. The wasm and the data are gzipped inside `.js` files, because some hosts only
+accept certain file types.
+
+It is published with GitHub Pages from the `gh-pages` branch of this repository (Pages for a
+private repository needs GitHub Pro), at https://metro.wertebach.us:
+
+1. Once: create the branch as a worktree, outside the main checkout:
+   `git worktree add --orphan -b gh-pages ../loopy-pages`. In the repository's Settings →
+   Pages, set Source to "Deploy from a branch", `gh-pages`, `/ (root)`.
+2. Once: the branch carries a `CNAME` file naming `metro.wertebach.us`; enter the same
+   under Custom domain. At the DNS host for wertebach.us, add a CNAME record `metro` →
+   `leiasq.github.io`. Verify the domain under the account's Settings →
+   Pages to block takeovers, then tick "Enforce HTTPS" once the certificate is issued.
+3. Each time: `./loopy rail -out ../loopy-pages web`, then commit and push in
+   `../loopy-pages` (`git add -A && git commit -m "planner: model of DATE" && git push -u origin gh-pages`).
+   Rerun `loopy rail table` first only if the network inputs changed.
+
+Pages also serves `.wasm`, but the site keeps the wasm and data gzipped inside `.js` files,
+so any static host can serve it unchanged.
 
 ## Checks
 

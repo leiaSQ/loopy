@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/leiaSQ/loopy/internal/geo"
+	"github.com/leiaSQ/loopy/internal/rail/stage"
 )
 
 func TestNormIgnoresCaseAndPunctuation(t *testing.T) {
@@ -179,5 +180,38 @@ func TestZonesPairsChooseStations(t *testing.T) {
 	}
 	if one != 0 {
 		t.Errorf("the only rail pair needs a transfer; one-seat share %v", one)
+	}
+}
+
+// While a circle line is part built it runs as an open line over its built arcs, and
+// a project's stations come off only the services it names.
+func TestStagingScenario(t *testing.T) {
+	plan := Scenario{Name: "plan", Services: []Service{
+		{Name: "Loop", Class: "light", Headway: 4, Ring: true, Stations: []string{"A", "B", "C", "D", "E", "F"}},
+		{Name: "Blue", Class: "heavy", Headway: 6, Stations: []string{"X", "B", "Y", "Z"}},
+	}}
+	s := &Staging{Projects: []Project{
+		{Project: stage.Project{Name: "north", Km: 5}, Arc: &Arc{Service: "Loop", From: "B", To: "E"}},
+		{Project: stage.Project{Name: "south", Km: 5}, Arc: &Arc{Service: "Loop", From: "E", To: "B"}},
+		{Project: stage.Project{Name: "pike", Km: 5}, Unbuilt: Change{DropFrom: map[string][]string{"Blue": {"B", "Y"}}}},
+	}}
+	got := s.Scenario(plan, map[string]bool{"south": true})
+	if len(got.Services) != 2 {
+		t.Fatalf("services: %+v", got.Services)
+	}
+	loop := got.Services[0]
+	if loop.Ring || len(loop.Stations) != 4 || loop.Stations[0] != "E" || loop.Stations[3] != "B" {
+		t.Errorf("south arc alone should run E F A B as an open line, got %v ring=%v", loop.Stations, loop.Ring)
+	}
+	if b := got.Services[1].Stations; len(b) != 2 || b[1] != "Z" {
+		t.Errorf("unbuilt pike should drop B and Y from Blue only, got %v", b)
+	}
+	all := s.Scenario(plan, map[string]bool{"north": true, "south": true, "pike": true})
+	if !all.Services[0].Ring || len(all.Services[0].Stations) != 6 {
+		t.Errorf("both arcs built should restore the ring, got %+v", all.Services[0])
+	}
+	none := s.Scenario(plan, map[string]bool{})
+	if len(none.Services) != 1 || none.Services[0].Name != "Blue" {
+		t.Errorf("no arcs built should drop the loop, got %+v", none.Services)
 	}
 }

@@ -2,8 +2,11 @@ package rail
 
 import (
 	"math"
+
 	"runtime"
 	"sync"
+
+	"github.com/leiaSQ/loopy/internal/geo"
 )
 
 // Zones count station pairs the way riders choose them: from home, any station they
@@ -14,6 +17,7 @@ import (
 // station is the mean over the people in it who reach that station.
 type Zones struct {
 	Pop, Jobs []float64
+	At        []geo.XY // each zone's cell centre
 	pop, jobs [][]zopt // per zone, every station reachable (all scenarios' stations)
 }
 
@@ -77,6 +81,7 @@ func (sh *Sheds) Zones(speed float64) *Zones {
 			cells = append(cells, map[int]*acc{})
 			z.Pop = append(z.Pop, 0)
 			z.Jobs = append(z.Jobs, 0)
+			z.At = append(z.At, geo.XY{X: (float64(k[0]) + 0.5) * ZoneCell, Y: (float64(k[1]) + 0.5) * ZoneCell})
 		}
 		z.Pop[c] += float64(p.Pop)
 		z.Jobs[c] += float64(p.Jobs)
@@ -224,4 +229,83 @@ func (z *Zones) Pairs(n *Net, T *Times, thresholds []float64, headline float64) 
 		return pairs, 0
 	}
 	return pairs, one / head
+}
+
+// Reach is, for every zone, the jobs reachable by rail within th minutes (the same
+// rules as Pairs). Pairs at the headline = Σ Pop × Reach; with residents and jobs
+// scaled by growth, a year's pairs are a weighted sum of the same vector.
+func (z *Zones) Reach(n *Net, T *Times, th float64) []float64 {
+	nz := len(z.Pop)
+	out := make([]float64, nz)
+	open := func(opts []zopt) []zopt {
+		var o []zopt
+		for _, x := range opts {
+			if n.Used[x.st] && x.share >= minShare {
+				o = append(o, x)
+			}
+		}
+		return o
+	}
+	dest := make([][]zopt, nz)
+	for c := range nz {
+		if z.Jobs[c] > 0 {
+			dest[c] = open(z.jobs[c])
+		}
+	}
+	var used []int
+	for id, u := range n.Used {
+		if u {
+			used = append(used, id)
+		}
+	}
+	limit := th * 60
+	work := make(chan int, 256)
+	var wg sync.WaitGroup
+	for range runtime.GOMAXPROCS(0) {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			nst := len(n.Used)
+			A := make([]float64, nst)
+			S := make([]int, nst)
+			for o := range work {
+				orig := open(z.pop[o])
+				for _, t := range used {
+					A[t] = math.Inf(1)
+				}
+				for _, op := range orig {
+					row := T.Sec[op.st]
+					for _, t := range used {
+						if v := op.t + row[t]; v < A[t] {
+							A[t], S[t] = v, op.st
+						}
+					}
+				}
+				var j float64
+				for d := range nz {
+					if d == o || len(dest[d]) == 0 {
+						continue
+					}
+					best, same := math.Inf(1), false
+					for _, e := range dest[d] {
+						if v := A[e.st] + e.t; v < best {
+							best, same = v, S[e.st] == e.st
+						}
+					}
+					if !same && best <= limit {
+						j += z.Jobs[d]
+					}
+				}
+				out[o] = j
+			}
+		}()
+	}
+	for o := range nz {
+		if z.Pop[o] > 0 {
+			work <- o
+		}
+	}
+	close(work)
+	wg.Wait()
+	return out
 }

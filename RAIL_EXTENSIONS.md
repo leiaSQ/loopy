@@ -95,12 +95,82 @@ buses counted).
 Largo – New Carrollton 53 → 35), but with buses able to reach other stations its effect on the totals is
 small.
 
+## Staging: two teams, 3 miles a year, funded in six-year cycles
+
+`loopy rail stage` orders construction to serve the most resident-job pairs within 45 min, summed over 50
+years from FY2032, the first year after WMATA's current FY26–31 capital program. The rules:
+
+- **Teams:** two teams take projects in turn. Each designs its project for 3 years, paying 10% of the cost
+  when design starts, then builds it.
+- **Track:** one track crew lays 3 miles (4.8 km) a year for both teams, so one team designs while the
+  other builds.
+- **Money:** expansion capital of $10 bn arrives at the start of each six-year cycle, and unspent money
+  carries over. When it runs out, construction stops until the next cycle. WMATA's own six-year programs
+  are $11–13.5 bn and go almost entirely to keeping the existing system running, so this is new money.
+- **Projects:** 14 in all, $80.4 bn. Infill stations on existing lines (River Terrace) are left out of
+  the exercise and count as open throughout.
+- **Growth:** residents grow on each 2 km cell's 2010–2020 census trend, extended linearly, and jobs grow
+  with the region.
+
+`loopy rail table` scores every buildable set of projects once: 7,680 networks, 35 minutes. After that,
+any schedule scores in microseconds, so the search returns three plans. The second and third are the best
+that open with a different sequence of three projects. `loopy rail -svg plans.svg stage` draws them as
+team timelines, and `loopy rail web` builds the same search into the planning page at
+https://metro.wertebach.us.
+
+Plan 1, the best schedule (+25.8% pair-years over today's network kept as is):
+
+| # | team | project | cost | design | built | opens | paused for money |
+|---:|:-:|---|---:|---|---|---:|---:|
+| 1 | A | **Inner Loop north arc** (tunnel) | $12.6 bn | 2032–34 | 2035–38 | 2039 | 0.5 yr |
+| 2 | B | **Inner Loop south arc** (aerial; closes the ring) | $3.2 bn | 2032–34 | 2038–43 | 2044 | |
+| 3 | A | **Pike Line 1** | $11.9 bn | 2038–41 | 2043–47 | 2048 | |
+| 4 | B | Silver split (King Line + express) | $3.1 bn | 2043–46 | 2047–52 | 2053 | 2.2 yr |
+| 5 | A | Georgetown tunnel | $16.9 bn | 2047–50 | 2052–57 | 2058 | 1.8 yr |
+| 6 | B | Fort Belvoir | $2.1 bn | 2052–55 | 2057–63 | 2064 | 3.4 yr |
+| 7 | A | White Oak south | $11.2 bn | 2057–60 | 2063–68 | 2069 | 3.5 yr |
+| 8 | B | White Oak north | $9.0 bn | 2063–66 | 2068–70 | 2071 | |
+| 9 | A | Aspen Hill | $0.6 bn | 2068–71 | 2071–74 | 2075 | 2.7 yr |
+| 10 | B | Pike Line 2 | $2.3 bn | 2074–76 | 2077–79 | 2080 | |
+| 11 | A | Franconia link | $1.1 bn | 2074–77 | 2079–81 | 2082 | |
+| — | | Centreville, Green A, Green B | $6.5 bn | | after 2082 | | |
+
+The other two plans are close behind:
+
+- **Plan 2 (+25.7%):** the same, but the Silver split goes before Pike Line 1.
+- **Plan 3 (+25.6%):** opens with Aspen Hill (cheap and short) while the north arc is in design, then
+  follows the same order.
+
+**The Inner Loop goes first.** With both teams designing from 2032, the north-arc tunnel opens in 2039 and
+the south arc in 2044. With one team and no design phase, the $3.2 bn aerial south arc leads, because it
+fits the first cycle's money. The 3-year design phase gives the second cycle's money time to arrive, so
+the north arc, worth more on its own, can go first.
+
+| assumption | first three projects | projects open by 2082 | pair-years vs today kept as is |
+|---|---|---:|---:|
+| one team, no design phase | south arc, north arc, Fort Belvoir | 12 of 14 | +26.4% |
+| one team, 3-year design | north arc, south arc, Pike Line 1 | 8 of 14 | +24.1% |
+| **two teams, 3-year design** | north arc, south arc, Pike Line 1 | 11 of 14 | **+25.8%** |
+| two teams, $15 bn a cycle | north arc, south arc, Pike Line 1 | 14 of 14 | +27.5% |
+| two teams, no money limit | north arc, south arc, Pike Line 1 | 14 of 14 | +27.6% |
+| two teams, $6 bn a cycle | south arc, north arc, Pike Line 1 | 7 of 14 | +21.5% |
+
+- **Second team:** a 3-year design phase with one team costs 2.3 points. The second team wins back 1.7 of
+  them and opens three more projects by 2082, because designing during the other team's construction keeps
+  the track crew busy.
+- **Money:** at $10 bn a cycle, money still binds; most projects after Pike Line 1 pause for it. At $15 bn
+  the whole plan opens within the horizon.
+- **What holds:** under every assumption the plan opens with the Inner Loop, then Pike Line 1 or the
+  Silver split. The downtown tunnels and the suburban tails come later.
+
 ## Limits
 
 - No crowding or capacity: relief of the shared downtown trunk (the main argument for deinterlining and the
   Georgetown tunnel) is not credited, and nothing checks that the express and locals fit the track.
 - Construction costs are unit-cost estimates on assumed tunnel/aerial splits; no operating costs, fleet,
   yards or land.
+- Population growth is a linear extension of one decade (2010–2020) by 2 km cell, capped at ×4; it does
+  not know about zoning, planned development or the new stations themselves (no induced growth).
 - Today's bus network feeds every scenario (no redesign around new stations), one bus at each end.
 - New track and express runs are timed with a run-time model that matches today's timetable (1.00×).
 - Service patterns are read from `plana.png` and the ArcGIS symbology; the Inner Loop's stations were placed

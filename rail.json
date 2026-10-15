@@ -873,5 +873,455 @@
         }
       ]
     }
-  ]
+  ],
+  "staging": {
+    "plan": "plan",
+    "km_per_year": 4.828,
+    "years": 50,
+    "start_year": 2032,
+    "discount": 0,
+    "teams": 2,
+    "design_years": 3,
+    "design_share": 0.1,
+    "growth": {
+      "cell_m": 2000,
+      "states": [
+        "District_of_Columbia/dc",
+        "Maryland/md",
+        "Virginia/va"
+      ],
+      "min_factor": 0.25,
+      "max_factor": 4,
+      "base_year": 2020
+    },
+    "projects": [
+      {
+        "name": "Silver split (King Line + express)",
+        "color": "#919D9D",
+        "km": 16.3,
+        "unbuilt": {
+          "replace_services": [
+            {
+              "name": "Silver local",
+              "class": "heavy",
+              "headway_min": 6,
+              "stations": [
+                "Ashburn",
+                "Loudoun Gateway",
+                "Washington Dulles International Airport",
+                "Innovation Center",
+                "Herndon",
+                "Reston Town Center",
+                "Wiehle-Reston East",
+                "Spring Hill",
+                "Greensboro",
+                "Tysons",
+                "McLean",
+                "East Falls Church",
+                "Ballston-MU",
+                "Virginia Sq-GMU",
+                "Clarendon",
+                "Court House",
+                "Rosslyn",
+                "Foggy Bottom-GWU",
+                "Farragut West",
+                "McPherson Sq",
+                "Metro Center",
+                "Federal Triangle",
+                "Smithsonian",
+                "L'Enfant Plaza",
+                "Federal Center SW",
+                "Capitol South",
+                "Eastern Market",
+                "Potomac Av",
+                "Stadium-Armory",
+                "Benning Rd",
+                "Capitol Heights",
+                "Addison Rd",
+                "Morgan Blvd",
+                "Downtown Largo"
+              ],
+              "note": "today's Silver, all stops to Largo"
+            }
+          ],
+          "drop_services": [
+            "Silver Express"
+          ]
+        },
+        "note": "the express needs the locals off the Orange section",
+        "build": [
+          {
+            "type": "heavy-aerial",
+            "km": 16.3,
+            "stations": 9
+          }
+        ]
+      },
+      {
+        "name": "Inner Loop north arc",
+        "color": "#00A19A",
+        "km": 16.3,
+        "arc": {
+          "service": "Inner Loop",
+          "From": "Rosslyn",
+          "To": "Potomac Ave"
+        },
+        "note": "tunnel: Rosslyn, Georgetown, Columbia Heights, NoMa, Potomac Av",
+        "build": [
+          {
+            "type": "light-tunnel",
+            "km": 16.3,
+            "stations": 18
+          }
+        ]
+      },
+      {
+        "name": "Inner Loop south arc",
+        "color": "#00A19A",
+        "km": 22.2,
+        "arc": {
+          "service": "Inner Loop",
+          "From": "Potomac Ave",
+          "To": "Rosslyn"
+        },
+        "note": "aerial: Anacostia, Potomac Yard, Fairlington, Glebe, Arlington Blvd",
+        "build": [
+          {
+            "type": "light-aerial",
+            "km": 22.2,
+            "stations": 19
+          }
+        ]
+      },
+      {
+        "name": "Pike Line 1",
+        "color": "#009CDE",
+        "km": 18.8,
+        "unbuilt": {
+          "drop_from": {
+            "Blue": [
+              "Douglas Park",
+              "Glebe",
+              "Four Mile Run",
+              "Columbia Forest",
+              "Bailey's Crossroads",
+              "Landmark",
+              "Landmark (2)",
+              "Lincoln Ave",
+              "Braddock",
+              "East Annandale",
+              "West Annandale"
+            ]
+          },
+          "drop_services": [
+            "Blue shuttle"
+          ]
+        },
+        "note": "Pentagon to West Annandale",
+        "build": [
+          {
+            "type": "heavy-tunnel",
+            "km": 7.0,
+            "stations": 6
+          },
+          {
+            "type": "heavy-aerial",
+            "km": 11.8,
+            "stations": 6
+          }
+        ]
+      },
+      {
+        "name": "Pike Line 2",
+        "color": "#009CDE",
+        "km": 13.1,
+        "after": [
+          "Pike Line 1"
+        ],
+        "unbuilt": {
+          "drop_from": {
+            "Blue": [
+              "Wakefield - NOVA",
+              "Woodson",
+              "Fairfax",
+              "Kiels Gardens",
+              "Fair Oaks"
+            ]
+          }
+        },
+        "build": [
+          {
+            "type": "heavy-aerial",
+            "km": 13.1,
+            "stations": 5
+          }
+        ]
+      },
+      {
+        "name": "Franconia link (Pike 1b)",
+        "color": "#009CDE",
+        "km": 7.2,
+        "after": [
+          "Pike Line 1"
+        ],
+        "unbuilt": {
+          "drop_services": [
+            "Blue shuttle"
+          ]
+        },
+        "build": [
+          {
+            "type": "heavy-aerial",
+            "km": 7.2,
+            "stations": 0
+          }
+        ]
+      },
+      {
+        "name": "Georgetown tunnel",
+        "color": "#009CDE",
+        "km": 12.4,
+        "unbuilt": {
+          "replace_services": [
+            {
+              "name": "Blue",
+              "class": "heavy",
+              "headway_min": 6,
+              "stations": [
+                "Downtown Largo",
+                "Morgan Blvd",
+                "Addison Rd",
+                "Capitol Heights",
+                "Benning Rd",
+                "Stadium-Armory",
+                "Potomac Av",
+                "Eastern Market",
+                "Capitol South",
+                "Federal Center SW",
+                "L'Enfant Plaza",
+                "Smithsonian",
+                "Federal Triangle",
+                "Metro Center",
+                "McPherson Sq",
+                "Farragut West",
+                "Foggy Bottom-GWU",
+                "Rosslyn",
+                "Arlington Cemetery",
+                "Pentagon",
+                "Douglas Park",
+                "Glebe",
+                "Four Mile Run",
+                "Columbia Forest",
+                "Bailey's Crossroads",
+                "Landmark",
+                "Landmark (2)",
+                "Lincoln Ave",
+                "Braddock",
+                "East Annandale",
+                "West Annandale",
+                "Wakefield - NOVA",
+                "Woodson",
+                "Fairfax",
+                "Kiels Gardens",
+                "Fair Oaks"
+              ],
+              "note": "Blue back on today's trunk through Foggy Bottom and Stadium-Armory, shared with Orange"
+            }
+          ]
+        },
+        "build": [
+          {
+            "type": "heavy-tunnel",
+            "km": 12.4,
+            "stations": 10
+          }
+        ]
+      },
+      {
+        "name": "White Oak south",
+        "color": "#FFD100",
+        "km": 8.0,
+        "unbuilt": {
+          "replace_services": [
+            {
+              "name": "Yellow",
+              "class": "heavy",
+              "headway_min": 6,
+              "stations": [
+                "Fort Belvoir",
+                "Woodlawn",
+                "Hybla Valley",
+                "Groveton",
+                "Huntington",
+                "Eisenhower Av",
+                "King St-Old Town",
+                "Braddock Rd",
+                "Potomac Yard",
+                "Ronald Reagan Washington National Airport",
+                "Crystal City",
+                "Pentagon City",
+                "Pentagon",
+                "L'Enfant Plaza",
+                "Archives",
+                "Gallery Place",
+                "Mt Vernon Sq"
+              ],
+              "note": "Yellow ends at Mt Vernon Sq as today"
+            }
+          ]
+        },
+        "note": "L'Enfant to Georgia Av",
+        "build": [
+          {
+            "type": "heavy-tunnel",
+            "km": 8.0,
+            "stations": 7
+          }
+        ]
+      },
+      {
+        "name": "White Oak north",
+        "color": "#FFD100",
+        "km": 12.8,
+        "after": [
+          "White Oak south"
+        ],
+        "unbuilt": {
+          "drop_from": {
+            "Yellow": [
+              "Gallatin",
+              "Fort Stevens",
+              "Walter Reed",
+              "Silver Spring",
+              "Woodmoor",
+              "White Oak"
+            ]
+          }
+        },
+        "build": [
+          {
+            "type": "heavy-tunnel",
+            "km": 6.0,
+            "stations": 4
+          },
+          {
+            "type": "heavy-aerial",
+            "km": 6.8,
+            "stations": 2
+          }
+        ]
+      },
+      {
+        "name": "Centreville",
+        "color": "#ED8B00",
+        "km": 14.2,
+        "unbuilt": {
+          "drop_from": {
+            "Orange": [
+              "Oakton",
+              "Waples Mill",
+              "Fair Oaks",
+              "Centreville"
+            ]
+          }
+        },
+        "build": [
+          {
+            "type": "heavy-aerial",
+            "km": 14.2,
+            "stations": 3
+          }
+        ]
+      },
+      {
+        "name": "Aspen Hill",
+        "color": "#BF0D3E",
+        "km": 3.2,
+        "unbuilt": {
+          "drop_from": {
+            "Red": [
+              "Aspen Hill"
+            ]
+          }
+        },
+        "build": [
+          {
+            "type": "heavy-aerial",
+            "km": 3.2,
+            "stations": 1
+          }
+        ]
+      },
+      {
+        "name": "Fort Belvoir",
+        "color": "#FFD100",
+        "km": 12.1,
+        "unbuilt": {
+          "drop_from": {
+            "Yellow": [
+              "Groveton",
+              "Hybla Valley",
+              "Woodlawn",
+              "Fort Belvoir"
+            ]
+          }
+        },
+        "build": [
+          {
+            "type": "heavy-aerial",
+            "km": 12.1,
+            "stations": 4
+          }
+        ]
+      },
+      {
+        "name": "Green A",
+        "color": "#00B140",
+        "km": 9.0,
+        "unbuilt": {
+          "drop_from": {
+            "Green to Clinton": [
+              "Andrews AFB",
+              "Old Branch",
+              "Clinton Park",
+              "Clinton"
+            ]
+          }
+        },
+        "build": [
+          {
+            "type": "heavy-aerial",
+            "km": 9.0,
+            "stations": 4
+          }
+        ]
+      },
+      {
+        "name": "Green B",
+        "color": "#00B140",
+        "km": 15.3,
+        "unbuilt": {
+          "drop_from": {
+            "Green to Marlboro": [
+              "Morningside",
+              "Woodyard",
+              "Marlboro"
+            ]
+          }
+        },
+        "build": [
+          {
+            "type": "heavy-aerial",
+            "km": 15.3,
+            "stations": 3
+          }
+        ]
+      }
+    ],
+    "budget": {
+      "per_cycle_musd": 10000,
+      "cycle_years": 6,
+      "note": "WMATA's own six-year capital programs are $11-13.5 bn, almost all state of good repair; this is new money for expansion on top."
+    }
+  }
 }

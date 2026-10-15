@@ -12,6 +12,8 @@ import (
 	"fmt"
 	"os"
 	"slices"
+
+	"github.com/leiaSQ/loopy/internal/rail/stage"
 )
 
 type Config struct {
@@ -21,6 +23,8 @@ type Config struct {
 	// Variants are scenarios built from another by taking services or stations out,
 	// so the report can say what each part of a plan adds.
 	Variants []Variant `json:"variants"`
+	// Staging, when set, orders the plan's construction (loopy rail stage).
+	Staging *Staging `json:"staging,omitempty"`
 }
 
 // Import names where the plan's geometry comes from. GDB is read only by `loopy rail
@@ -65,33 +69,12 @@ type Class struct {
 	Dwell  float64 `json:"dwell_s"`
 }
 
-type Costs struct {
-	PerKm      map[string]float64 `json:"per_km"`
-	PerStation map[string]float64 `json:"per_station"`
-	Note       string             `json:"note,omitempty"`
-}
-
-// Build is one piece of what a variant's missing part would take to build.
-type Build struct {
-	Type     string  `json:"type"`
-	Km       float64 `json:"km,omitempty"`
-	Stations int     `json:"stations,omitempty"`
-	Note     string  `json:"note,omitempty"`
-}
-
-// Cost of a build list, millions; ok=false if a type is not priced.
-func (c *Costs) Cost(bs []Build) (float64, bool) {
-	var m float64
-	for _, b := range bs {
-		k, okK := c.PerKm[b.Type]
-		st, okS := c.PerStation[b.Type]
-		if (b.Km > 0 && !okK) || (b.Stations > 0 && !okS) {
-			return 0, false
-		}
-		m += b.Km*k + float64(b.Stations)*st
-	}
-	return m, true
-}
+// Costs and Build price construction; the staging package owns them so the browser
+// planner can reprice projects.
+type (
+	Costs = stage.Costs
+	Build = stage.Build
+)
 
 type Scenario struct {
 	Name string `json:"name"`
@@ -175,6 +158,9 @@ func (c *Config) check() error {
 			return fmt.Errorf("rail config: variant %q: from %q is not a scenario defined before it", v.Name, v.From)
 		}
 		names[v.Name] = true
+	}
+	if c.Staging != nil {
+		return c.Staging.check(names)
 	}
 	return nil
 }
