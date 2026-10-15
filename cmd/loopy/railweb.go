@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/sha256"
 	_ "embed"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -96,8 +98,13 @@ func writeSite(ctx context.Context, out string, cfg *rail.Config, table *stage.T
 	if err != nil {
 		return err
 	}
+	// Versioned script URLs: a browser holding the last publish's data.js or plan.js
+	// (GitHub Pages lets it keep them 10 minutes) fetches the new ones with the page.
+	sum := sha256.Sum256([]byte(wz + mz))
+	v := hex.EncodeToString(sum[:6])
+	index := strings.NewReplacer(`src="data.js"`, `src="data.js?v=`+v+`"`, `src="plan.js"`, `src="plan.js?v=`+v+`"`).Replace(string(siteIndex))
 	files := map[string][]byte{
-		"index.html": siteIndex,
+		"index.html": []byte(index),
 		"plan.js":    append(append(loader, "\nwindow.LOOPY_WASM = \""...), wz+"\";\n"...),
 		"data.js":    []byte("window.LOOPY_DATA = \"" + mz + "\";\n"),
 		".nojekyll":  nil, // GitHub Pages serves the files as they are
