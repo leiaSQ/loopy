@@ -73,8 +73,9 @@ Reports: `outputs/diagnostics/summary.md` (phase 3), `outputs/run_report.md` (ph
 
 ## Rail expansion
 
-`rail.json` holds a Metrorail plan as services (ordered station lists with a headway and a
-class), plus variants that take parts out so the report can say what each adds. Today's
+`rail.json` holds a Metrorail plan as services (ordered station lists with a class), run
+as often as the track allows (24 trains an hour on a trunk, 15 at a terminus, 7.5 on a
+pocket-track turn, all in `params.capacity`), plus variants that take parts out so the report can say what each adds. Today's
 network comes from WMATA's rail GTFS, timetable and peak headways included; new legs are
 timed along the plan's drawn lines with a run-time model calibrated against that
 timetable. People reach stations on foot or by one feeder bus ride: Metrobus plus
@@ -132,5 +133,5 @@ report (about every 8 s), which bounds how fine speed bins can usefully be.
   gives a rough through-rider multiplier).
 - Loop detection is geometric; check each hit on its figure before drawing conclusions.
 - `loopy rail` feeds stations with one bus ride (Metrobus and the local operators in
-  `rail.json`, today's bus network in every scenario), ignores crowding, and waits half
-  the configured headway.
+  `rail.json`, today's bus network in every scenario), ignores crowding and fleet size,
+  and waits half the headway the track capacity allows.

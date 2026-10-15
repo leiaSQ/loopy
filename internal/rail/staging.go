@@ -33,7 +33,7 @@ type Project struct {
 }
 
 type Change struct {
-	Replace      []Service           `json:"replace_services,omitempty"`
+	Replace      []Service           `json:"replace_services,omitempty"` // by name, or added
 	DropServices []string            `json:"drop_services,omitempty"`
 	DropFrom     map[string][]string `json:"drop_from,omitempty"` // service -> stations
 	DropStations []string            `json:"drop_stations,omitempty"`
@@ -88,10 +88,10 @@ func (s *Staging) Scenario(plan Scenario, built map[string]bool) Scenario {
 	}
 	unbuilt(func(p Project) {
 		for _, r := range p.Unbuilt.Replace {
-			for i := range out.Services {
-				if out.Services[i].Name == r.Name {
-					out.Services[i] = r
-				}
+			if i := slices.IndexFunc(out.Services, func(sv Service) bool { return sv.Name == r.Name }); i >= 0 {
+				out.Services[i] = r
+			} else {
+				out.Services = append(out.Services, r)
 			}
 		}
 	})

@@ -37,6 +37,14 @@
         "dwell_s": 25
       }
     },
+    "capacity": {
+      "trunk_tph": 24,
+      "terminal_tph": 15,
+      "pocket_tph": 7.5,
+      "turns": {
+        "Mt Vernon Sq": 7.5
+      }
+    },
     "feeder": {
       "max_access_min": 30,
       "stop_reach_m": 250,
@@ -121,7 +129,6 @@
         {
           "name": "Red",
           "class": "heavy",
-          "headway_min": 4,
           "stations": [
             "Shady Grove",
             "Rockville",
@@ -157,7 +164,6 @@
         {
           "name": "Orange",
           "class": "heavy",
-          "headway_min": 6,
           "stations": [
             "Centreville",
             "Fair Oaks",
@@ -196,7 +202,6 @@
         {
           "name": "Blue",
           "class": "heavy",
-          "headway_min": 6,
           "stations": [
             "Downtown Largo",
             "Morgan Blvd",
@@ -238,7 +243,6 @@
         {
           "name": "Blue shuttle",
           "class": "heavy",
-          "headway_min": 6,
           "stations": [
             "Landmark (2)",
             "Franconia-Springfield"
@@ -248,7 +252,6 @@
         {
           "name": "Yellow",
           "class": "heavy",
-          "headway_min": 6,
           "stations": [
             "Fort Belvoir",
             "Woodlawn",
@@ -282,7 +285,6 @@
         {
           "name": "Yellow shuttle",
           "class": "heavy",
-          "headway_min": 6,
           "stations": [
             "King St-Old Town",
             "Van Dorn St",
@@ -293,7 +295,6 @@
         {
           "name": "Green to Clinton",
           "class": "heavy",
-          "headway_min": 6,
           "stations": [
             "Greenbelt",
             "College Park-U of Md",
@@ -326,7 +327,6 @@
         {
           "name": "Green to Marlboro",
           "class": "heavy",
-          "headway_min": 6,
           "stations": [
             "Greenbelt",
             "College Park-U of Md",
@@ -358,7 +358,6 @@
         {
           "name": "Silver local",
           "class": "heavy",
-          "headway_min": 6,
           "stations": [
             "Ashburn",
             "Loudoun Gateway",
@@ -386,9 +385,8 @@
         {
           "name": "Silver Express",
           "class": "heavy",
-          "headway_min": 6,
+          "express": true,
           "stations": [
-            "Ashburn",
             "Washington Dulles International Airport",
             "Reston Town Center",
             "Wiehle-Reston East",
@@ -410,12 +408,11 @@
             "Stadium-Armory",
             "River Terrace"
           ],
-          "note": "double-gap express: limited stops on the Silver and Orange portions to Rosslyn, in the slots the Silver locals free by turning down the King Line; then all Orange stops to River Terrace"
+          "note": "starts and turns at Dulles Airport; double-gap express: limited stops on the Silver and Orange portions to Rosslyn, in the slots the Silver locals free by turning down the King Line; then all Orange stops to River Terrace"
         },
         {
           "name": "Inner Loop",
           "class": "light",
-          "headway_min": 4,
           "ring": true,
           "stations": [
             "S Glebe Rd & 2nd St South",
@@ -490,7 +487,6 @@
         {
           "name": "Blue",
           "class": "heavy",
-          "headway_min": 6,
           "stations": [
             "Downtown Largo",
             "Morgan Blvd",
@@ -549,7 +545,6 @@
         {
           "name": "Yellow",
           "class": "heavy",
-          "headway_min": 6,
           "stations": [
             "Fort Belvoir",
             "Woodlawn",
@@ -570,9 +565,43 @@
             "Mt Vernon Sq"
           ],
           "note": "Yellow ends at Mt Vernon Sq as today"
+        },
+        {
+          "name": "Yellow to Greenbelt",
+          "class": "heavy",
+          "tph_with": "Yellow",
+          "stations": [
+            "Fort Belvoir",
+            "Woodlawn",
+            "Hybla Valley",
+            "Groveton",
+            "Huntington",
+            "Eisenhower Av",
+            "King St-Old Town",
+            "Braddock Rd",
+            "Potomac Yard",
+            "Ronald Reagan Washington National Airport",
+            "Crystal City",
+            "Pentagon City",
+            "Pentagon",
+            "L'Enfant Plaza",
+            "Archives",
+            "Gallery Place",
+            "Mt Vernon Sq",
+            "Shaw-Howard U",
+            "U St",
+            "Columbia Heights",
+            "Georgia Av-Petworth",
+            "Fort Totten",
+            "West Hyattsville",
+            "Hyattsville Crossing",
+            "College Park-U of Md",
+            "Greenbelt"
+          ],
+          "note": "today's pattern until Yellow has its own tunnel: half its trains run on with Green to Greenbelt, half turn at Mt Vernon Sq"
         }
       ],
-      "note": "Yellow ends at Mt Vernon Sq as today",
+      "note": "Yellow ends at Mt Vernon Sq as today; half its trains run on to Greenbelt",
       "build": [
         {
           "type": "heavy-tunnel",
@@ -660,7 +689,6 @@
         {
           "name": "Silver local",
           "class": "heavy",
-          "headway_min": 6,
           "stations": [
             "Ashburn",
             "Loudoun Gateway",
@@ -764,10 +792,41 @@
     {
       "name": "plan without Centreville ext",
       "from": "plan",
-      "drop_stations": [
-        "Oakton",
-        "Waples Mill",
-        "Centreville"
+      "replace_services": [
+        {
+          "name": "Orange",
+          "class": "heavy",
+          "stations": [
+            "Vienna",
+            "Dunn Loring",
+            "West Falls Church",
+            "East Falls Church",
+            "Ballston-MU",
+            "Virginia Sq-GMU",
+            "Clarendon",
+            "Court House",
+            "Rosslyn",
+            "Foggy Bottom-GWU",
+            "Farragut West",
+            "McPherson Sq",
+            "Metro Center",
+            "Federal Triangle",
+            "Smithsonian",
+            "L'Enfant Plaza",
+            "Federal Center SW",
+            "Capitol South",
+            "Eastern Market",
+            "Potomac Av",
+            "Stadium-Armory",
+            "River Terrace",
+            "Minnesota Av",
+            "Deanwood",
+            "Cheverly",
+            "Landover",
+            "New Carrollton"
+          ],
+          "note": "Orange from Vienna"
+        }
       ],
       "note": "Orange ends at Vienna; Fair Oaks stays as Blue's terminus",
       "build": [
@@ -904,7 +963,6 @@
             {
               "name": "Silver local",
               "class": "heavy",
-              "headway_min": 6,
               "stations": [
                 "Ashburn",
                 "Loudoun Gateway",
@@ -1086,7 +1144,6 @@
             {
               "name": "Blue",
               "class": "heavy",
-              "headway_min": 6,
               "stations": [
                 "Downtown Largo",
                 "Morgan Blvd",
@@ -1146,7 +1203,6 @@
             {
               "name": "Yellow",
               "class": "heavy",
-              "headway_min": 6,
               "stations": [
                 "Fort Belvoir",
                 "Woodlawn",
@@ -1167,6 +1223,40 @@
                 "Mt Vernon Sq"
               ],
               "note": "Yellow ends at Mt Vernon Sq as today"
+            },
+            {
+              "name": "Yellow to Greenbelt",
+              "class": "heavy",
+              "tph_with": "Yellow",
+              "stations": [
+                "Fort Belvoir",
+                "Woodlawn",
+                "Hybla Valley",
+                "Groveton",
+                "Huntington",
+                "Eisenhower Av",
+                "King St-Old Town",
+                "Braddock Rd",
+                "Potomac Yard",
+                "Ronald Reagan Washington National Airport",
+                "Crystal City",
+                "Pentagon City",
+                "Pentagon",
+                "L'Enfant Plaza",
+                "Archives",
+                "Gallery Place",
+                "Mt Vernon Sq",
+                "Shaw-Howard U",
+                "U St",
+                "Columbia Heights",
+                "Georgia Av-Petworth",
+                "Fort Totten",
+                "West Hyattsville",
+                "Hyattsville Crossing",
+                "College Park-U of Md",
+                "Greenbelt"
+              ],
+              "note": "today's pattern until Yellow has its own tunnel: half its trains run on with Green to Greenbelt, half turn at Mt Vernon Sq"
             }
           ]
         },
@@ -1259,6 +1349,12 @@
         "unbuilt": {
           "drop_from": {
             "Yellow": [
+              "Groveton",
+              "Hybla Valley",
+              "Woodlawn",
+              "Fort Belvoir"
+            ],
+            "Yellow to Greenbelt": [
               "Groveton",
               "Hybla Valley",
               "Woodlawn",

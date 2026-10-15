@@ -123,6 +123,11 @@ func Report(w io.Writer, reg *Registry, results []*Result, notes []string) {
 		if r.Net.Note != "" {
 			fmt.Fprintf(w, "  %-28s %s\n", "", r.Net.Note)
 		}
+		if par := byName[r.From]; par != nil {
+			if d := tphChanges(par.Net, r.Net); d != "" {
+				fmt.Fprintf(w, "  %-28s trains an hour: %s\n", "", d)
+			}
+		}
 	}
 
 	if p.Costs != nil {
@@ -144,6 +149,7 @@ func Report(w io.Writer, reg *Registry, results []*Result, notes []string) {
 		speedups(w, reg, base, r)
 		newPairs(w, reg, base, r)
 		pricing(w, r)
+		frequencies(w, r)
 	}
 	if len(notes) > 0 {
 		fmt.Fprintln(w, "\nNotes:")
@@ -283,6 +289,39 @@ func pricing(w io.Writer, r *Result) {
 	if len(straight) > 0 {
 		fmt.Fprintf(w, "  Straight-line legs: %s\n", strings.Join(straight, "; "))
 	}
+}
+
+// frequencies lists what params.capacity let each service run, and why no more.
+func frequencies(w io.Writer, r *Result) {
+	svcs := r.Net.Svcs[:len(r.Net.Svcs)-r.Net.Common]
+	if len(svcs) == 0 || svcs[0].TPH == 0 {
+		return
+	}
+	fmt.Fprintln(w, "  Trains an hour each way, as many as the track allows:")
+	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
+	for _, sv := range svcs {
+		fmt.Fprintf(tw, "    %s\t%s tph\tevery %.1f min\t%s\t\n", sv.Name, tph(sv.TPH), 60/sv.TPH, sv.Limit)
+	}
+	tw.Flush()
+}
+
+func tph(v float64) string {
+	return strings.TrimSuffix(strings.TrimRight(fmt.Sprintf("%.2f", v), "0"), ".")
+}
+
+// tphChanges: services whose trains an hour differ between two networks.
+func tphChanges(a, b *Net) string {
+	was := map[string]float64{}
+	for _, sv := range a.Svcs[:len(a.Svcs)-a.Common] {
+		was[sv.Name] = sv.TPH
+	}
+	var out []string
+	for _, sv := range b.Svcs[:len(b.Svcs)-b.Common] {
+		if v, ok := was[sv.Name]; ok && sv.TPH > 0 && math.Abs(v-sv.TPH) > 0.01 {
+			out = append(out, fmt.Sprintf("%s %s → %s", sv.Name, tph(v), tph(sv.TPH)))
+		}
+	}
+	return strings.Join(out, ", ")
 }
 
 // WriteStations writes one row per station: catchment and headline jobs reached in

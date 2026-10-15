@@ -311,7 +311,11 @@ func railStage(ctx context.Context, o *mapOpts, cfg *rail.Config, reg *rail.Regi
 		if table == nil || !table.Complete() {
 			return errors.New("the page needs the complete staging table (run: loopy rail table)")
 		}
-		return writeSite(ctx, siteOut, cfg, table)
+		notes, err := siteAssumptions(cfg, b, plan)
+		if err != nil {
+			return err
+		}
+		return writeSite(ctx, siteOut, cfg, table, notes)
 	}
 
 	pl, err := stage.New(sg.Params, sg.StageProjects(), cfg.Params.Costs, nil)

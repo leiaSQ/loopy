@@ -215,3 +215,70 @@ func TestStagingScenario(t *testing.T) {
 		t.Errorf("no arcs built should drop the loop, got %+v", none.Services)
 	}
 }
+
+// Capacity: services sharing a trunk split it; a turn on a line another runs through
+// is a pocket track; an express shares the locals' track; classes never share.
+func TestAllocateCapacity(t *testing.T) {
+	r := NewRegistry(0)
+	for _, s := range []struct {
+		n    string
+		x, y float64
+	}{{"S1", -1000, 0}, {"S2", -1000, 500}, {"S3", -1000, -500}, {"T1", 0, 0}, {"T2", 1000, 0}, {"T3", 2000, 0}, {"E1", 3000, 0}, {"E2", 3000, 500}, {"E3", 3000, -500}} {
+		r.addExisting(s.n, s.n, []geo.XY{{X: s.x, Y: s.y}})
+	}
+	b := &Builder{Reg: r, P: Params{Capacity: &Capacity{TrunkTph: 24, TerminalTph: 15, PocketTph: 7.5}}}
+	svc := func(name, class string, express bool, stops ...string) *Svc {
+		s := &Svc{Name: name, Class: class, Express: express}
+		for _, n := range stops {
+			s.Stops = append(s.Stops, r.Find(n))
+			s.Head = append(s.Head, 0)
+		}
+		return s
+	}
+	tied := func(s *Svc, with string) *Svc { s.TPHWith = with; return s }
+	cases := []struct {
+		name string
+		svcs []*Svc
+		want []float64
+	}{
+		{"three on a trunk", []*Svc{
+			svc("x", "heavy", false, "S1", "T1", "T2", "T3", "E1"),
+			svc("y", "heavy", false, "S2", "T1", "T2", "T3", "E2"),
+			svc("z", "heavy", false, "S3", "T1", "T2", "T3", "E3")}, []float64{8, 8, 8}},
+		{"pocket turn", []*Svc{
+			svc("x", "heavy", false, "S1", "T1", "T2", "T3", "E1"),
+			svc("p", "heavy", false, "S2", "T1", "T2")}, []float64{15, 7.5}},
+		{"express on the locals' track", []*Svc{
+			svc("x", "heavy", false, "S1", "T1", "T2", "T3", "E1"),
+			svc("y", "heavy", false, "S3", "T1", "T2", "T3", "E3"),
+			svc("e", "heavy", true, "S2", "T1", "T3", "E2")}, []float64{8, 8, 8}},
+		{"not marked express", []*Svc{
+			svc("x", "heavy", false, "S1", "T1", "T2", "T3", "E1"),
+			svc("y", "heavy", false, "S3", "T1", "T2", "T3", "E3"),
+			svc("e", "heavy", false, "S2", "T1", "T3", "E2")}, []float64{12, 12, 15}},
+		// Today's Green and Yellow: two Green branches and half of Yellow turn at S1
+		// (Greenbelt), the other half of Yellow on a pocket track at T2 (Mt Vernon Sq).
+		{"half a line turning short", []*Svc{
+			svc("g1", "heavy", false, "E1", "T3", "T2", "T1", "S1"),
+			svc("g2", "heavy", false, "E2", "T3", "T2", "T1", "S1"),
+			svc("y", "heavy", false, "E3", "T3", "T2"),
+			tied(svc("y on", "heavy", false, "E3", "T3", "T2", "T1", "S1"), "y")}, []float64{5, 5, 5, 5}},
+		{"light metro on its own track", []*Svc{
+			svc("x", "heavy", false, "S1", "T1", "T2", "T3", "E1"),
+			svc("y", "heavy", false, "S2", "T1", "T2", "T3", "E2"),
+			svc("l", "light", false, "S3", "T1", "T2", "T3", "E3")}, []float64{12, 12, 15}},
+	}
+	for _, c := range cases {
+		if err := b.allocate(c.svcs); err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		for i, sv := range c.svcs {
+			if math.Abs(sv.TPH-c.want[i]) > 1e-9 || math.Abs(sv.Head[0]-60/c.want[i]) > 1e-9 {
+				t.Errorf("%s: %s runs %v tph (%s), want %v", c.name, sv.Name, sv.TPH, sv.Limit, c.want[i])
+			}
+		}
+	}
+	if p := svc("p", "heavy", false, "S2", "T1", "T2"); b.allocate([]*Svc{svc("x", "heavy", false, "S1", "T1", "T2", "T3", "E1"), p}) == nil && p.Ends[1] != "pocket track at T2" {
+		t.Errorf("p's ends: %v", p.Ends)
+	}
+}

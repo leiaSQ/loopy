@@ -135,6 +135,9 @@ table.steps th { color: var(--muted); font-weight: 500; }
 table.steps td:nth-child(3), table.steps th:nth-child(3) { text-align: left; white-space: normal; }
 .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
 footer { color: var(--muted); font-size: 13px; margin-top: 28px; max-width: 80ch; }
+footer h2 { font-size: 13px; font-weight: 600; color: var(--ink); margin: 14px 0 4px; }
+footer ul { margin: 0; padding-left: 18px; }
+footer li { margin: 3px 0; }
 </style>
 </head>
 <body>
@@ -183,7 +186,11 @@ footer { color: var(--muted); font-size: 13px; margin-top: 28px; max-width: 80ch
   </div>
   <div id="plans"></div>
 
-  <footer id="about"></footer>
+  <footer id="about">
+    <p id="about-gen"></p>
+    <h2>Assumptions</h2>
+    <ul id="about-list"></ul>
+  </footer>
 </main>
 <script src="data.js"></script>
 <script src="plan.js"></script>
@@ -335,11 +342,15 @@ window.loopyReady = () => {};
     const init = JSON.parse(loopyInit(JSON.stringify({ projects: data.projects, table: data.table })));
     if (init.error) throw new Error(init.error);
     const last = data.knots[data.knots.length - 1];
-    $("about").innerHTML = `Model generated ${data.generated} by loopy (loopy rail web). ` +
-      `Pairs come from the full network model: walk and one-bus access to stations, timetabled and modelled run times, waits and transfers, ` +
-      `for every buildable set of the plan's projects, with residents growing on each area's 2010–2020 census trend and jobs with the region, ` +
-      `stored every five years to ${last} and interpolated. Headways, walking distance and feeder buses are fixed when the page is generated; ` +
-      `the schedule, money, costs and growth here are not. Infill stations on existing lines (River Terrace) are left out of the schedule and count as open throughout.`;
+    $("about-gen").textContent = `Model generated ${data.generated} by loopy (loopy rail web). ` +
+      `Pairs come from the full network model for every buildable set of the plan's projects, stored every five years to ${last} and interpolated. ` +
+      `The schedule, money, costs and growth above are yours to change; the network assumptions below are fixed when the page is generated.`;
+    const ul = $("about-list");
+    for (const n of data.notes || []) {
+      const li = document.createElement("li");
+      li.textContent = n;
+      ul.appendChild(li);
+    }
     $("go").textContent = "Find plans";
     $("go").disabled = false;
     run();

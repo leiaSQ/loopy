@@ -15,11 +15,16 @@ import (
 type Svc struct {
 	Name, Class string
 	Ring        bool
+	Express     bool   // runs on other services' track past some of their stations
+	TPHWith     string // runs as many trains an hour as this service
 	Stops       []*Station
 	Pos         []geo.XY  // the platform each stop boards at
 	Head        []float64 // headway at each stop, min
 	Run         []float64 // s from stop i to stop i+1 (on a ring, the last entry closes it)
 	How         []string  // how each Run was priced: timetable | drawn | straight
+	TPH         float64   // trains an hour each way, when params.capacity sets them
+	Limit       string    // what stops TPH going higher
+	Ends        []string  // how it turns at each end, "pocket track at Mt Vernon Sq"
 }
 
 // Net is one scenario's network.
@@ -192,7 +197,7 @@ func (b *Builder) Plan(sc Scenario) (*Net, error) {
 	n := &Net{Name: sc.Name, Note: sc.Note, Used: make([]bool, len(b.Reg.St))}
 	var missing []string
 	for _, c := range sc.Services {
-		sv := &Svc{Name: c.Name, Class: c.Class, Ring: c.Ring}
+		sv := &Svc{Name: c.Name, Class: c.Class, Ring: c.Ring, Express: c.Express, TPHWith: c.TPHWith}
 		for _, name := range c.Stations {
 			s := b.Reg.Find(name)
 			if s == nil {
@@ -213,6 +218,11 @@ func (b *Builder) Plan(sc Scenario) (*Net, error) {
 	}
 	if len(missing) > 0 {
 		return nil, fmt.Errorf("scenario %s: no station named %v (names must match the GTFS, the plan's stations or the loop CSV; see loopy rail stations)", sc.Name, missing)
+	}
+	if b.P.Capacity != nil {
+		if err := b.allocate(n.Svcs); err != nil {
+			return nil, fmt.Errorf("scenario %s: %w", sc.Name, err)
+		}
 	}
 	if err := b.addCommon(n); err != nil {
 		return nil, err

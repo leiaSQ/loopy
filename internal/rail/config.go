@@ -56,6 +56,9 @@ type Params struct {
 	// Costs price what a variant leaves out, so the report can rank parts by pairs per
 	// dollar. Millions, by construction type.
 	Costs *Costs `json:"costs,omitempty"`
+	// Capacity, when set, runs planned services as often as the track allows and
+	// their headway_min goes unused.
+	Capacity *Capacity `json:"capacity,omitempty"`
 	// Feeder, when set, lets people reach stations by one bus ride as well as on foot,
 	// from the newest bus GTFS (loopy fetch gtfs).
 	Feeder *Feeder `json:"feeder,omitempty"`
@@ -86,10 +89,17 @@ type Scenario struct {
 
 // Service is one line or branch: trains running Stations in order (and back).
 type Service struct {
-	Name     string   `json:"name"`
-	Class    string   `json:"class"`
-	Headway  float64  `json:"headway_min"`
-	Ring     bool     `json:"ring,omitempty"` // the last station runs on to the first
+	Name    string  `json:"name"`
+	Class   string  `json:"class"`
+	Headway float64 `json:"headway_min,omitempty"`
+	Ring    bool    `json:"ring,omitempty"` // the last station runs on to the first
+	// Express services skip stations other services stop at, on their track; with
+	// params.capacity they share it.
+	Express bool `json:"express,omitempty"`
+	// TPHWith names a service this one runs as many trains as (with params.capacity):
+	// the two halves of a line whose trains alternate between two ends, as Yellow
+	// turning at Mt Vernon Sq and running on to Greenbelt.
+	TPHWith  string   `json:"tph_with,omitempty"`
 	Stations []string `json:"stations"`
 	Note     string   `json:"note,omitempty"`
 }
@@ -130,6 +140,13 @@ func (c *Config) check() error {
 		p.Thresholds = append(p.Thresholds, p.Headline)
 		slices.Sort(p.Thresholds)
 	}
+	needHead := 1.0
+	if p.Capacity != nil {
+		if err := p.Capacity.check(); err != nil {
+			return err
+		}
+		needHead = 0
+	}
 	names := map[string]bool{}
 	for _, s := range c.Scenarios {
 		if names[s.Name] {
@@ -140,15 +157,15 @@ func (c *Config) check() error {
 			if _, ok := p.Classes[sv.Class]; !ok {
 				return fmt.Errorf("rail config: scenario %q service %q: class %q is not in params.classes", s.Name, sv.Name, sv.Class)
 			}
-			if sv.Headway <= 0 || len(sv.Stations) < 2 {
-				return fmt.Errorf("rail config: scenario %q service %q needs headway_min and two or more stations", s.Name, sv.Name)
+			if sv.Headway < needHead || len(sv.Stations) < 2 {
+				return fmt.Errorf("rail config: scenario %q service %q needs headway_min (or params.capacity) and two or more stations", s.Name, sv.Name)
 			}
 		}
 	}
 	for _, v := range c.Variants {
 		for _, sv := range v.ReplaceServices {
-			if _, ok := p.Classes[sv.Class]; !ok || sv.Headway <= 0 || len(sv.Stations) < 2 {
-				return fmt.Errorf("rail config: variant %q service %q needs a known class, headway_min and two or more stations", v.Name, sv.Name)
+			if _, ok := p.Classes[sv.Class]; !ok || sv.Headway < needHead || len(sv.Stations) < 2 {
+				return fmt.Errorf("rail config: variant %q service %q needs a known class, headway_min (or params.capacity) and two or more stations", v.Name, sv.Name)
 			}
 		}
 		if names[v.Name] {
