@@ -1,0 +1,877 @@
+{
+  "import": {
+    "gdb": "~/Downloads/Walkshed-20261015T004626Z-1-001/Walkshed/Default.gdb",
+    "lines": "plan_a",
+    "stations": "all_extension_stations",
+    "loops": "innerloop",
+    "loop_where": "NAME = 'Inner Loop'",
+    "loop_stations": "rail/inner_loop_stations.csv"
+  },
+  "params": {
+    "walk_m": 800,
+    "walk_speed_mps": 1.3,
+    "transfer_min": 5,
+    "transfer_walk_m": 300,
+    "merge_m": 400,
+    "on_line_m": 500,
+    "detour": 1.3,
+    "peak": [
+      "07:00",
+      "09:00"
+    ],
+    "thresholds_min": [
+      30,
+      45,
+      60
+    ],
+    "headline_min": 45,
+    "classes": {
+      "heavy": {
+        "max_kmh": 90,
+        "accel_mps2": 0.8,
+        "dwell_s": 40
+      },
+      "light": {
+        "max_kmh": 80,
+        "accel_mps2": 1.1,
+        "dwell_s": 25
+      }
+    },
+    "feeder": {
+      "max_access_min": 30,
+      "stop_reach_m": 250,
+      "penalty_min": 5,
+      "common_slack_min": 3,
+      "feeds": [
+        {
+          "name": "rideon",
+          "urls": [
+            "https://www.montgomerycountymd.gov/DOT-Transit/Resources/Files/GTFS/RideOnGTFS.zip",
+            "https://files.mobilitydatabase.org/mdb-488/latest.zip"
+          ]
+        },
+        {
+          "name": "thebus",
+          "urls": [
+            "https://files.mobilitydatabase.org/mdb-477/latest.zip",
+            "https://data.trilliumtransit.com/gtfs/princegeorgescounty-md-us/princegeorgescounty-md-us.zip"
+          ]
+        },
+        {
+          "name": "fairfax-connector",
+          "urls": [
+            "https://www.fairfaxcounty.gov/connector/sites/connector/files/assets/connector_gtfs.zip",
+            "https://www.fairfaxcounty.gov/connector/sites/connector/files/Assets/connector_gtfs.zip",
+            "https://files.mobilitydatabase.org/mdb-483/latest.zip"
+          ]
+        },
+        {
+          "name": "art",
+          "urls": [
+            "https://www.arlingtontransit.com/shared/content/gtfs/art/google_transit.zip"
+          ]
+        },
+        {
+          "name": "dash",
+          "urls": [
+            "http://dashbus.com/google_transit.zip"
+          ]
+        },
+        {
+          "name": "cue",
+          "urls": [
+            "https://www.fairfaxva.gov/files/assets/city/v/2/public-works/documents/schedules-and-maps/cue-gtfs.zip"
+          ]
+        },
+        {
+          "name": "loudoun",
+          "urls": [
+            "https://files.mobilitydatabase.org/mdb-1053/latest.zip"
+          ]
+        }
+      ]
+    },
+    "costs": {
+      "note": "rough 2025 US unit costs in $M: heavy tunnel ~ new-tunnel subway projects, heavy aerial ~ Silver Line Phase 2, light metro ~ 50-60% of heavy; transfer platforms at existing stations count as stations",
+      "per_km": {
+        "heavy-tunnel": 1000,
+        "heavy-aerial": 150,
+        "light-tunnel": 550,
+        "light-aerial": 100
+      },
+      "per_station": {
+        "heavy-tunnel": 450,
+        "heavy-aerial": 75,
+        "light-tunnel": 200,
+        "light-aerial": 50,
+        "infill": 300
+      }
+    }
+  },
+  "scenarios": [
+    {
+      "name": "today",
+      "gtfs": true,
+      "note": "WMATA rail GTFS, weekday AM peak"
+    },
+    {
+      "name": "plan",
+      "note": "Full Deinterline (plana.png, plan_a) plus the Inner Loop as its own light-metro line. Franconia is served by shuttles from Landmark (2) and from King St. Silver splits into a local (King Line) and a double-gap express to River Terrace. Headways: Red and Inner Loop 4 min, every other service 6.",
+      "services": [
+        {
+          "name": "Red",
+          "class": "heavy",
+          "headway_min": 4,
+          "stations": [
+            "Shady Grove",
+            "Rockville",
+            "Twinbrook",
+            "North Bethesda",
+            "Grosvenor-Strathmore",
+            "Medical Center",
+            "Bethesda",
+            "Friendship Heights",
+            "Tenleytown-AU",
+            "Van Ness-UDC",
+            "Cleveland Park",
+            "Woodley Park",
+            "Dupont Circle",
+            "Farragut North",
+            "Metro Center",
+            "Gallery Place",
+            "Judiciary Sq",
+            "Union Station",
+            "NoMa-Gallaudet U",
+            "Rhode Island Av",
+            "Brookland-CUA",
+            "Fort Totten",
+            "Takoma",
+            "Silver Spring",
+            "Forest Glen",
+            "Wheaton",
+            "Glenmont",
+            "Aspen Hill"
+          ],
+          "note": "today's Red, extended Glenmont to Aspen Hill"
+        },
+        {
+          "name": "Orange",
+          "class": "heavy",
+          "headway_min": 6,
+          "stations": [
+            "Centreville",
+            "Fair Oaks",
+            "Waples Mill",
+            "Oakton",
+            "Vienna",
+            "Dunn Loring",
+            "West Falls Church",
+            "East Falls Church",
+            "Ballston-MU",
+            "Virginia Sq-GMU",
+            "Clarendon",
+            "Court House",
+            "Rosslyn",
+            "Foggy Bottom-GWU",
+            "Farragut West",
+            "McPherson Sq",
+            "Metro Center",
+            "Federal Triangle",
+            "Smithsonian",
+            "L'Enfant Plaza",
+            "Federal Center SW",
+            "Capitol South",
+            "Eastern Market",
+            "Potomac Av",
+            "Stadium-Armory",
+            "River Terrace",
+            "Minnesota Av",
+            "Deanwood",
+            "Cheverly",
+            "Landover",
+            "New Carrollton"
+          ],
+          "note": "keeps today's trunk alone; Vienna to Centreville; new River Terrace infill"
+        },
+        {
+          "name": "Blue",
+          "class": "heavy",
+          "headway_min": 6,
+          "stations": [
+            "Downtown Largo",
+            "Morgan Blvd",
+            "Addison Rd",
+            "Capitol Heights",
+            "Benning Rd",
+            "River Terrace",
+            "Starburst",
+            "Capitol Hill",
+            "Union Station",
+            "Mass Ave",
+            "Mt Vernon Sq",
+            "Thomas Circle",
+            "Dupont - Farragut",
+            "West End",
+            "Georgetown",
+            "Rosslyn",
+            "Arlington Cemetery",
+            "Pentagon",
+            "Douglas Park",
+            "Glebe",
+            "Four Mile Run",
+            "Columbia Forest",
+            "Bailey's Crossroads",
+            "Landmark",
+            "Landmark (2)",
+            "Lincoln Ave",
+            "Braddock",
+            "East Annandale",
+            "West Annandale",
+            "Wakefield - NOVA",
+            "Woodson",
+            "Fairfax",
+            "Kiels Gardens",
+            "Fair Oaks"
+          ],
+          "note": "Largo, Georgetown tunnel, Columbia Pike, Annandale, Pike Line 2 to Fair Oaks"
+        },
+        {
+          "name": "Blue shuttle",
+          "class": "heavy",
+          "headway_min": 6,
+          "stations": [
+            "Landmark (2)",
+            "Franconia-Springfield"
+          ],
+          "note": "Pike Line 1b; no mainline trains"
+        },
+        {
+          "name": "Yellow",
+          "class": "heavy",
+          "headway_min": 6,
+          "stations": [
+            "Fort Belvoir",
+            "Woodlawn",
+            "Hybla Valley",
+            "Groveton",
+            "Huntington",
+            "Eisenhower Av",
+            "King St-Old Town",
+            "Braddock Rd",
+            "Potomac Yard",
+            "Ronald Reagan Washington National Airport",
+            "Crystal City",
+            "Pentagon City",
+            "Pentagon",
+            "L'Enfant Plaza",
+            "Capitol South",
+            "Union Station",
+            "New York Ave",
+            "Howard South",
+            "Hospital Center",
+            "Georgia Av-Petworth",
+            "Gallatin",
+            "Fort Stevens",
+            "Walter Reed",
+            "Silver Spring",
+            "Woodmoor",
+            "White Oak"
+          ],
+          "note": "Fort Belvoir, Huntington, King St, Pentagon, L'Enfant, then the new tunnel to White Oak"
+        },
+        {
+          "name": "Yellow shuttle",
+          "class": "heavy",
+          "headway_min": 6,
+          "stations": [
+            "King St-Old Town",
+            "Van Dorn St",
+            "Franconia-Springfield"
+          ],
+          "note": "today's Blue south of King St; no mainline trains"
+        },
+        {
+          "name": "Green to Clinton",
+          "class": "heavy",
+          "headway_min": 6,
+          "stations": [
+            "Greenbelt",
+            "College Park-U of Md",
+            "Hyattsville Crossing",
+            "West Hyattsville",
+            "Fort Totten",
+            "Georgia Av-Petworth",
+            "Columbia Heights",
+            "U St",
+            "Shaw-Howard U",
+            "Mt Vernon Sq",
+            "Gallery Place",
+            "Archives",
+            "L'Enfant Plaza",
+            "Waterfront",
+            "Navy Yard-Ballpark",
+            "Anacostia",
+            "Congress Heights",
+            "Southern Av",
+            "Naylor Rd",
+            "Suitland",
+            "Branch Av",
+            "Andrews AFB",
+            "Old Branch",
+            "Clinton Park",
+            "Clinton"
+          ],
+          "note": "Green Line A"
+        },
+        {
+          "name": "Green to Marlboro",
+          "class": "heavy",
+          "headway_min": 6,
+          "stations": [
+            "Greenbelt",
+            "College Park-U of Md",
+            "Hyattsville Crossing",
+            "West Hyattsville",
+            "Fort Totten",
+            "Georgia Av-Petworth",
+            "Columbia Heights",
+            "U St",
+            "Shaw-Howard U",
+            "Mt Vernon Sq",
+            "Gallery Place",
+            "Archives",
+            "L'Enfant Plaza",
+            "Waterfront",
+            "Navy Yard-Ballpark",
+            "Anacostia",
+            "Congress Heights",
+            "Southern Av",
+            "Naylor Rd",
+            "Suitland",
+            "Branch Av",
+            "Morningside",
+            "Woodyard",
+            "Marlboro"
+          ],
+          "note": "Green Line B"
+        },
+        {
+          "name": "Silver local",
+          "class": "heavy",
+          "headway_min": 6,
+          "stations": [
+            "Ashburn",
+            "Loudoun Gateway",
+            "Washington Dulles International Airport",
+            "Innovation Center",
+            "Herndon",
+            "Reston Town Center",
+            "Wiehle-Reston East",
+            "Spring Hill",
+            "Greensboro",
+            "Tysons",
+            "McLean",
+            "West Falls Church",
+            "Falls Church",
+            "Seven Corners",
+            "Mangolia Ave",
+            "Bailey's Crossroads",
+            "Alexandria West",
+            "Fairlington",
+            "Mount Vernon Ave",
+            "Potomac Yard"
+          ],
+          "note": "all stops Ashburn to Tysons, West Falls Church, then the King Line to Potomac Yard; Mount Vernon Ave infill for the Inner Loop"
+        },
+        {
+          "name": "Silver Express",
+          "class": "heavy",
+          "headway_min": 6,
+          "stations": [
+            "Ashburn",
+            "Washington Dulles International Airport",
+            "Reston Town Center",
+            "Wiehle-Reston East",
+            "Tysons",
+            "East Falls Church",
+            "Ballston-MU",
+            "Rosslyn",
+            "Foggy Bottom-GWU",
+            "Farragut West",
+            "McPherson Sq",
+            "Metro Center",
+            "Federal Triangle",
+            "Smithsonian",
+            "L'Enfant Plaza",
+            "Federal Center SW",
+            "Capitol South",
+            "Eastern Market",
+            "Potomac Av",
+            "Stadium-Armory",
+            "River Terrace"
+          ],
+          "note": "double-gap express: limited stops on the Silver and Orange portions to Rosslyn, in the slots the Silver locals free by turning down the King Line; then all Orange stops to River Terrace"
+        },
+        {
+          "name": "Inner Loop",
+          "class": "light",
+          "headway_min": 4,
+          "ring": true,
+          "stations": [
+            "S Glebe Rd & 2nd St South",
+            "Arlington Blvd & 2nd St South",
+            "Washington Blvd",
+            "Arlington Blvd & N Pershing Dr",
+            "Arlington Blvd & N Rhodes St",
+            "Rosslyn",
+            "Georgetown",
+            "Wisconsin Ave NW & Reservoir Rd NW",
+            "Wisconsin Ave NW & Observatory Circle NW",
+            "Massachusetts Ave NW",
+            "Woodley Park-Zoo/Adams Morgan",
+            "Columbia Rd NW",
+            "Columbia Heights",
+            "Georgia Ave NW",
+            "Hospital Center",
+            "Lincoln Rd NE",
+            "Rhode Island Ave-Brentwood",
+            "Noma-Gallaudet U",
+            "West Virginia Ave NE",
+            "Starburst",
+            "N Carolina Ave NE",
+            "Potomac Ave",
+            "Anacostia Dr SE",
+            "Naylor Rd SE",
+            "25th St SE",
+            "Suitland Pkwy SE",
+            "Alabama Ave SE",
+            "Congress Heights",
+            "Martin Luther King Jr Ave SE",
+            "S Capitol St SE",
+            "Chappie James Blvd SW",
+            "Potomac Yard",
+            "Mount Vernon Ave",
+            "Fairlington",
+            "S Glebe Rd & 24th Rd South",
+            "S Glebe Rd & S Walter Reed Dr",
+            "Glebe"
+          ],
+          "note": "light metro, its own line; stations in rail/inner_loop_stations.csv"
+        }
+      ]
+    }
+  ],
+  "variants": [
+    {
+      "name": "plan without Inner Loop",
+      "from": "plan",
+      "drop_services": [
+        "Inner Loop"
+      ],
+      "build": [
+        {
+          "type": "light-tunnel",
+          "km": 16.3,
+          "stations": 18,
+          "note": "Rosslyn to Potomac Av through Georgetown, Columbia Heights and NoMa"
+        },
+        {
+          "type": "light-aerial",
+          "km": 22.2,
+          "stations": 19,
+          "note": "Anacostia, the Potomac crossing, Potomac Yard, Fairlington, Glebe Rd, Arlington Blvd"
+        }
+      ]
+    },
+    {
+      "name": "plan without Georgetown tunnel",
+      "from": "plan",
+      "replace_services": [
+        {
+          "name": "Blue",
+          "class": "heavy",
+          "headway_min": 6,
+          "stations": [
+            "Downtown Largo",
+            "Morgan Blvd",
+            "Addison Rd",
+            "Capitol Heights",
+            "Benning Rd",
+            "Stadium-Armory",
+            "Potomac Av",
+            "Eastern Market",
+            "Capitol South",
+            "Federal Center SW",
+            "L'Enfant Plaza",
+            "Smithsonian",
+            "Federal Triangle",
+            "Metro Center",
+            "McPherson Sq",
+            "Farragut West",
+            "Foggy Bottom-GWU",
+            "Rosslyn",
+            "Arlington Cemetery",
+            "Pentagon",
+            "Douglas Park",
+            "Glebe",
+            "Four Mile Run",
+            "Columbia Forest",
+            "Bailey's Crossroads",
+            "Landmark",
+            "Landmark (2)",
+            "Lincoln Ave",
+            "Braddock",
+            "East Annandale",
+            "West Annandale",
+            "Wakefield - NOVA",
+            "Woodson",
+            "Fairfax",
+            "Kiels Gardens",
+            "Fair Oaks"
+          ],
+          "note": "Blue back on today's trunk through Foggy Bottom and Stadium-Armory, shared with Orange"
+        }
+      ],
+      "note": "Blue runs today's trunk; River Terrace stays as an Orange infill",
+      "build": [
+        {
+          "type": "heavy-tunnel",
+          "km": 12.4,
+          "stations": 10,
+          "note": "6 new stations + platforms at Rosslyn, Farragut North, Mt Vernon Sq, Union Station"
+        }
+      ]
+    },
+    {
+      "name": "plan without White Oak line",
+      "from": "plan",
+      "replace_services": [
+        {
+          "name": "Yellow",
+          "class": "heavy",
+          "headway_min": 6,
+          "stations": [
+            "Fort Belvoir",
+            "Woodlawn",
+            "Hybla Valley",
+            "Groveton",
+            "Huntington",
+            "Eisenhower Av",
+            "King St-Old Town",
+            "Braddock Rd",
+            "Potomac Yard",
+            "Ronald Reagan Washington National Airport",
+            "Crystal City",
+            "Pentagon City",
+            "Pentagon",
+            "L'Enfant Plaza",
+            "Archives",
+            "Gallery Place",
+            "Mt Vernon Sq"
+          ],
+          "note": "Yellow ends at Mt Vernon Sq as today"
+        }
+      ],
+      "note": "Yellow ends at Mt Vernon Sq as today",
+      "build": [
+        {
+          "type": "heavy-tunnel",
+          "km": 14.0,
+          "stations": 11,
+          "note": "L'Enfant to Silver Spring, 7 new stations + 4 transfer platforms"
+        },
+        {
+          "type": "heavy-aerial",
+          "km": 6.8,
+          "stations": 2,
+          "note": "US 29 to White Oak"
+        }
+      ]
+    },
+    {
+      "name": "plan without White Oak north",
+      "from": "plan",
+      "drop_stations": [
+        "Gallatin",
+        "Fort Stevens",
+        "Walter Reed",
+        "Woodmoor",
+        "White Oak"
+      ],
+      "note": "Yellow ends at Georgia Av; Silver Spring stays on Red",
+      "build": [
+        {
+          "type": "heavy-tunnel",
+          "km": 6.0,
+          "stations": 4,
+          "note": "Georgia Av to Silver Spring"
+        },
+        {
+          "type": "heavy-aerial",
+          "km": 6.8,
+          "stations": 2,
+          "note": "US 29 to White Oak"
+        }
+      ]
+    },
+    {
+      "name": "plan without King Line",
+      "from": "plan",
+      "drop_stations": [
+        "Falls Church",
+        "Seven Corners",
+        "Mangolia Ave",
+        "Alexandria West",
+        "Fairlington",
+        "Mount Vernon Ave"
+      ],
+      "note": "Silver local ends at West Falls Church; the express still runs (Bailey's Crossroads stays on Blue, Potomac Yard on Yellow)",
+      "build": [
+        {
+          "type": "heavy-aerial",
+          "km": 16.3,
+          "stations": 9,
+          "note": "6 new stations, Mount Vernon Ave, platforms at West Falls Church and Potomac Yard"
+        }
+      ]
+    },
+    {
+      "name": "plan without Silver Express",
+      "from": "plan",
+      "drop_services": [
+        "Silver Express"
+      ],
+      "build": [
+        {
+          "type": "heavy-aerial",
+          "km": 0,
+          "stations": 0,
+          "note": "operations only: pocket tracks and crossovers not priced"
+        }
+      ]
+    },
+    {
+      "name": "plan with today's Silver",
+      "from": "plan",
+      "drop_services": [
+        "Silver Express"
+      ],
+      "replace_services": [
+        {
+          "name": "Silver local",
+          "class": "heavy",
+          "headway_min": 6,
+          "stations": [
+            "Ashburn",
+            "Loudoun Gateway",
+            "Washington Dulles International Airport",
+            "Innovation Center",
+            "Herndon",
+            "Reston Town Center",
+            "Wiehle-Reston East",
+            "Spring Hill",
+            "Greensboro",
+            "Tysons",
+            "McLean",
+            "East Falls Church",
+            "Ballston-MU",
+            "Virginia Sq-GMU",
+            "Clarendon",
+            "Court House",
+            "Rosslyn",
+            "Foggy Bottom-GWU",
+            "Farragut West",
+            "McPherson Sq",
+            "Metro Center",
+            "Federal Triangle",
+            "Smithsonian",
+            "L'Enfant Plaza",
+            "Federal Center SW",
+            "Capitol South",
+            "Eastern Market",
+            "Potomac Av",
+            "Stadium-Armory",
+            "Benning Rd",
+            "Capitol Heights",
+            "Addison Rd",
+            "Morgan Blvd",
+            "Downtown Largo"
+          ],
+          "note": "today's Silver, all stops to Largo"
+        }
+      ],
+      "note": "no King Line and no express: Silver runs today's route to Largo"
+    },
+    {
+      "name": "plan without Pike lines",
+      "from": "plan",
+      "drop_services": [
+        "Blue shuttle"
+      ],
+      "drop_stations": [
+        "Douglas Park",
+        "Glebe",
+        "Four Mile Run",
+        "Columbia Forest",
+        "Bailey's Crossroads",
+        "Landmark",
+        "Landmark (2)",
+        "Lincoln Ave",
+        "Braddock",
+        "East Annandale",
+        "West Annandale",
+        "Wakefield - NOVA",
+        "Woodson",
+        "Fairfax",
+        "Kiels Gardens",
+        "Fair Oaks"
+      ],
+      "note": "Blue ends at Pentagon; Franconia keeps the Yellow shuttle",
+      "build": [
+        {
+          "type": "heavy-tunnel",
+          "km": 7.0,
+          "stations": 6,
+          "note": "Pentagon to Bailey's Crossroads under Columbia Pike"
+        },
+        {
+          "type": "heavy-aerial",
+          "km": 32.1,
+          "stations": 12,
+          "note": "Bailey's to Annandale, Pike Line 2, Pike Line 1b"
+        }
+      ]
+    },
+    {
+      "name": "plan without Pike Line 2",
+      "from": "plan",
+      "drop_stations": [
+        "Wakefield - NOVA",
+        "Woodson",
+        "Fairfax",
+        "Kiels Gardens",
+        "Fair Oaks"
+      ],
+      "note": "Blue ends at West Annandale; Fair Oaks stays on Orange",
+      "build": [
+        {
+          "type": "heavy-aerial",
+          "km": 13.1,
+          "stations": 5
+        }
+      ]
+    },
+    {
+      "name": "plan without Centreville ext",
+      "from": "plan",
+      "drop_stations": [
+        "Oakton",
+        "Waples Mill",
+        "Centreville"
+      ],
+      "note": "Orange ends at Vienna; Fair Oaks stays as Blue's terminus",
+      "build": [
+        {
+          "type": "heavy-aerial",
+          "km": 14.2,
+          "stations": 3
+        }
+      ]
+    },
+    {
+      "name": "plan without Aspen Hill",
+      "from": "plan",
+      "drop_stations": [
+        "Aspen Hill"
+      ],
+      "build": [
+        {
+          "type": "heavy-aerial",
+          "km": 3.2,
+          "stations": 1
+        }
+      ]
+    },
+    {
+      "name": "plan without Fort Belvoir",
+      "from": "plan",
+      "drop_stations": [
+        "Groveton",
+        "Hybla Valley",
+        "Woodlawn",
+        "Fort Belvoir"
+      ],
+      "note": "Yellow starts at Huntington",
+      "build": [
+        {
+          "type": "heavy-aerial",
+          "km": 12.1,
+          "stations": 4
+        }
+      ]
+    },
+    {
+      "name": "plan without Green A",
+      "from": "plan",
+      "drop_stations": [
+        "Andrews AFB",
+        "Old Branch",
+        "Clinton Park",
+        "Clinton"
+      ],
+      "build": [
+        {
+          "type": "heavy-aerial",
+          "km": 9.0,
+          "stations": 4
+        }
+      ]
+    },
+    {
+      "name": "plan without Green B",
+      "from": "plan",
+      "drop_stations": [
+        "Morningside",
+        "Woodyard",
+        "Marlboro"
+      ],
+      "build": [
+        {
+          "type": "heavy-aerial",
+          "km": 15.3,
+          "stations": 3
+        }
+      ]
+    },
+    {
+      "name": "plan without Franconia shuttles",
+      "from": "plan",
+      "drop_services": [
+        "Blue shuttle",
+        "Yellow shuttle"
+      ],
+      "build": [
+        {
+          "type": "heavy-aerial",
+          "km": 7.2,
+          "stations": 0,
+          "note": "Pike Line 1b; the Yellow shuttle runs on today's track"
+        }
+      ]
+    },
+    {
+      "name": "plan without River Terrace",
+      "from": "plan",
+      "drop_stations": [
+        "River Terrace"
+      ],
+      "build": [
+        {
+          "type": "infill",
+          "km": 0,
+          "stations": 1
+        }
+      ]
+    }
+  ]
+}

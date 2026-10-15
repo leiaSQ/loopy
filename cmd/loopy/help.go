@@ -250,6 +250,45 @@ var helpTopics = []helpTopic{
 		flags: []string{"out", "riders", "period", "days", "bin", "walk", "width", "pad", "bbox", "title", "compare", "approach", "people", "layer-config"},
 		see:   []string{"routes", "map", "periods"},
 	},
+	{
+		key:     "rail",
+		aliases: []string{"metrorail", "expansion", "pairs", "plan", "deinterline"},
+		title:   "judge a Metrorail expansion by the station pairs it connects",
+		cmd:     "rail",
+		usage: []string{
+			"loopy rail import                  convert the plan's layers from the ArcGIS geodatabase (needs ogr2ogr)",
+			"loopy rail fetch [-rate 300]       download the feeder operators' bus GTFS listed in rail.json",
+			"loopy rail stations                every station name a service can use, and how plan stations merged",
+			"loopy rail [-csv stations.csv]     the report",
+			"loopy rail pair \"Columbia Heights\" Rosslyn   one pair, every scenario",
+		},
+		body: []string{
+			"A rail line's value is in the trips it makes possible, so this counts station pairs, not only people near stations. rail.json holds the plan: where its geometry comes from, the parameters, and the scenarios. The first scenario must be today's network (\"gtfs\": true), built from WMATA's rail GTFS (loopy fetch rail): each route's longest pattern, its scheduled running times and each station's AM-peak headway. Every other scenario lists its services: a name, a class (heavy or light), a headway and the stations in order (\"ring\": true closes a circle line). Names must match a GTFS station, a plan station or a row of the loop-station CSV; loopy rail stations lists them.",
+			"",
+			"Stations. A plan or circle-line station within merge_m of another station, or within 1 km of one with the same name, is that station (a transfer); the report lists every such merge. Each line still boards at its own platform point, so a transfer costs the walk between them.",
+			"",
+			"Running times. A leg today's timetable covers takes its median scheduled time. Any other leg is measured along the plan's drawn lines (or today's GTFS shapes) when both stations lie within on_line_m of one, else as the straight line times detour, and timed by its class: accelerate, cruise at max_kmh, brake, dwell. The report gives the heavy class's ratio to today's timetable on the pairs both cover (tune the class until it is near 1) and lists every straight-line leg.",
+			"",
+			"Travel time. Station to station: half the headway to board, the ride, and for each transfer the walk between platforms, the next half headway and transfer_min. Where several services share consecutive stations (Orange, Silver and Blue through downtown today; a line's trunk before it branches) a rider within that stretch takes whichever comes first, so the stretch also gets a service at the combined frequency. Stations within transfer_walk_m link by walking.",
+			"",
+			"Catchments. Residents and jobs reach stations on foot within walk_m along the street network or, with \"feeder\" set, by one bus ride (Metrobus from the newest bus GTFS, loopy fetch gtfs, plus each operator in feeder.feeds, loopy rail fetch): walk to a stop, half the stop's combined peak headway for the buses that get there within common_slack_min of the fastest, the scheduled ride to a stop within stop_reach_m of an entrance, the walk in and penalty_min for the bus-to-rail transfer, all within max_access_min. Pairs let every trip choose: from home, any station in reach; to work, any station in reach, so bus-rail-bus trips take whichever combination is quickest. People are grouped into 400 m cells split by their quickest station, and a trip that never rides the train is not counted. Station tables (residents and jobs per station, new stations) give each person to the station they reach soonest, so each counts once.",
+			"",
+			"The report:",
+			"- per scenario: stations, residents and jobs served (and the share by bus), resident×job pairs within each of thresholds_min (in billions), jobs a served resident reaches within headline_min, and the share of those pairs that need no rail transfer;",
+			"- variants (scenarios with services or stations taken out) and the share of their parent's gain the missing part carried: what each segment adds;",
+			"- today's station pairs the plan speeds up most, and those it slows (a deinterlined line can break one-seat rides);",
+			"- for each variant, the trips possible either way that its missing part speeds up most;",
+			"- each new station by the pairs within the headline it is part of.",
+			"",
+			"Variants take services (drop_services) or stations (drop_stations) out of a scenario, or reroute services (replace_services), e.g. Blue back on today's trunk to measure a new tunnel. A variant's \"build\" lists what its missing part would take (construction type, km, stations); with params.costs (millions per km and per station by type) the report ranks the parts by pairs gained per $1 bn at every threshold.",
+			"",
+			"-csv writes one row per station: residents, jobs and jobs reached within the headline in every scenario.",
+			"",
+			"Limits: feeders are the operators listed (no bus-to-bus transfers) and today's bus network in every scenario; no crowding or capacity; headways are what the config says, and waits are half the headway whatever the timetable.",
+		},
+		flags: []string{"rail-config", "csv", "people", "layer-config", "rate", "force"},
+		see:   []string{"layer", "fetch", "loop"},
+	},
 }
 
 // printHelp writes the overview (empty topic), one topic page, or the unabridged flag
@@ -330,6 +369,7 @@ ANALYSE
   speed -group G          observed speed along routes, vs schedule         speed
   loop NAME               loop time cost vs residents/jobs it alone serves loop
   map -group G | -loop N  figure: speeds, streets, walksheds, density      map
+  rail                    rail plan: station pairs before and after        rail
   -period P               am | midday | pm | evening | weekend | all       periods
 
 COMMON

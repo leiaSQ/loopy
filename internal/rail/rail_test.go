@@ -1,0 +1,183 @@
+package rail
+
+import (
+	"math"
+	"testing"
+
+	"github.com/leiaSQ/loopy/internal/geo"
+)
+
+func TestNormIgnoresCaseAndPunctuation(t *testing.T) {
+	for _, c := range [][2]string{{"Mt Vernon Sq", "MT VERNON SQ"}, {"Dupont - Farragut", "dupont farragut"}, {"Bailey's Crossroads", "Bailey s Crossroads"}} {
+		if Norm(c[0]) != Norm(c[1]) {
+			t.Errorf("Norm(%q) = %q, Norm(%q) = %q", c[0], Norm(c[0]), c[1], Norm(c[1]))
+		}
+	}
+	if Norm("Landmark") == Norm("Landmark (2)") {
+		t.Error("a numbered duplicate must stay distinct")
+	}
+}
+
+func TestRunTime(t *testing.T) {
+	c := Class{MaxKmh: 90, Accel: 0.8, Dwell: 40}
+	v := 25.0
+	// Long enough to cruise: d/v + v/a + dwell.
+	if got, want := c.runTime(3000), 3000/v+v/0.8+40; math.Abs(got-want) > 1e-9 {
+		t.Errorf("3 km: %v, want %v", got, want)
+	}
+	// Too short to reach top speed: accelerate half way, brake the rest.
+	if got, want := c.runTime(400), 2*math.Sqrt(400/0.8)+40; math.Abs(got-want) > 1e-9 {
+		t.Errorf("400 m: %v, want %v", got, want)
+	}
+	if c.runTime(781) > c.runTime(782) {
+		t.Error("run time must grow with distance across the cruise threshold")
+	}
+}
+
+func TestRegistryMerges(t *testing.T) {
+	r := NewRegistry(400)
+	r.addExisting("STN_A", "Alpha", []geo.XY{{X: 0, Y: 0}})
+	r.addExisting("STN_B", "Beta", []geo.XY{{X: 250, Y: 0}}) // existing stations never merge
+	if len(r.St) != 2 {
+		t.Fatalf("existing stations merged: %d", len(r.St))
+	}
+	near := r.Add("Alpha Plaza", "plan", geo.XY{X: -100})
+	if near.Name != "Alpha" || r.Find("Alpha Plaza") != near {
+		t.Errorf("a plan station 100 m away should join Alpha, got %s", near.Name)
+	}
+	if p := near.PtFor("Alpha Plaza"); p != (geo.XY{X: -100}) {
+		t.Errorf("the joining line keeps its own platform point, got %v", p)
+	}
+	same := r.Add("Beta", "plan", geo.XY{X: 950}) // 700 m, but the same name
+	if same.Name != "Beta" {
+		t.Errorf("same name within 1 km should join, got %s", same.Name)
+	}
+	far := r.Add("Alpha", "plan", geo.XY{X: 5000})
+	if far.Name != "Alpha (2)" {
+		t.Errorf("a far station with a taken name should be renamed, got %q", far.Name)
+	}
+}
+
+// A two-line network: A-B-C on one line, B-D on another, 1 km apart, both every 10
+// min. A trip A->D waits 5 min, rides, transfers at B (5 min wait + penalty).
+func TestRouteTransfersAndCommonLines(t *testing.T) {
+	p := Params{WalkSpeed: 1.3, TransferPenalty: 5, TransferWalk: 0, Detour: 1.3}
+	r := NewRegistry(0)
+	for i, n := range []string{"A", "B", "C", "D"} {
+		r.addExisting(n, n, []geo.XY{{X: float64(i) * 1000}})
+	}
+	st := func(n string) *Station { return r.Find(n) }
+	svc := func(name string, head float64, stops ...string) *Svc {
+		s := &Svc{Name: name, Class: "heavy"}
+		for _, n := range stops {
+			s.Stops = append(s.Stops, st(n))
+			s.Pos = append(s.Pos, st(n).Pt)
+			s.Head = append(s.Head, head)
+		}
+		for range len(stops) - 1 {
+			s.Run = append(s.Run, 120)
+			s.How = append(s.How, "drawn")
+		}
+		return s
+	}
+	n := &Net{Svcs: []*Svc{svc("one", 10, "A", "B", "C"), svc("two", 10, "B", "D")}, Used: make([]bool, 4)}
+	n.mark()
+	T := n.Route(p, 4)
+	a, c, d := st("A").ID, st("C").ID, st("D").ID
+	if got, want := T.Sec[a][c], 300.0+240; got != want {
+		t.Errorf("A->C one seat: %v s, want %v", got, want)
+	}
+	if got, want := T.Sec[a][d], 300.0+120+300+300+120; got != want || T.Transfers[a][d] != 1 {
+		t.Errorf("A->D: %v s with %d transfers, want %v with 1", got, T.Transfers[a][d], want)
+	}
+
+	// Two services over the same A-B-C, each every 10 min: within it a rider takes
+	// whichever comes first, so the wait halves.
+	b := &Builder{Reg: r, P: p}
+	n2 := &Net{Svcs: []*Svc{svc("x", 10, "A", "B", "C"), svc("y", 10, "A", "B", "C")}, Used: make([]bool, 4)}
+	if err := b.addCommon(n2); err != nil {
+		t.Fatal(err)
+	}
+	n2.mark()
+	if n2.Common != 1 {
+		t.Fatalf("want one combined service, got %d", n2.Common)
+	}
+	if got, want := n2.Route(p, 4).Sec[a][c], 150.0+240; got != want {
+		t.Errorf("A->C on common lines: %v s, want %v (2.5 min wait)", got, want)
+	}
+}
+
+func TestExpandVariants(t *testing.T) {
+	c := &Config{
+		Params: Params{Walk: 800, WalkSpeed: 1.3, Headline: 45, Classes: map[string]Class{"heavy": {}}},
+		Scenarios: []Scenario{{Name: "plan", Services: []Service{
+			{Name: "R", Class: "heavy", Headway: 5, Stations: []string{"A", "B", "C"}},
+			{Name: "L", Class: "heavy", Headway: 5, Stations: []string{"C", "D"}},
+		}}},
+		Variants: []Variant{{Name: "no L, no C", From: "plan", DropServices: []string{"L"}, DropStations: []string{"c"}}},
+	}
+	if err := c.check(); err != nil {
+		t.Fatal(err)
+	}
+	all := c.Expand()
+	v := all[len(all)-1]
+	if len(v.Services) != 1 || len(v.Services[0].Stations) != 2 || v.Services[0].Stations[1] != "B" {
+		t.Errorf("variant services: %+v", v.Services)
+	}
+	if len(c.Scenarios[0].Services[0].Stations) != 3 {
+		t.Error("expanding a variant changed its parent")
+	}
+}
+
+// Residents and jobs at different access times count pair by pair: adding people who
+// arrive by a long bus ride must not push a station's walkers over the threshold.
+func TestPairsWithinUsesEachAccessTime(t *testing.T) {
+	c := &Catch{
+		PopMin:  [][]float64{{0, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5}, nil}, // 10 at 5 min, 5 at 18 min
+		JobsCum: [][]float64{nil, {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},
+	}
+	jobs := make([]float64, 19)
+	for k := 3; k < 19; k++ {
+		jobs[k] = 100 // 100 jobs at 3 min egress
+	}
+	c.JobsCum[1] = jobs
+	// 30 min threshold, 20 min ride: 10 min left. Walkers (5.5) + egress (3.5) fit;
+	// bus riders (18.5) do not.
+	if got := c.PairsWithin(0, 1, 20*60, 30); got != 10*100 {
+		t.Errorf("pairs within 30: %v, want 1000", got)
+	}
+	if got := c.PairsWithin(0, 1, 20*60, 45); got != 15*100 {
+		t.Errorf("pairs within 45: %v, want 1500", got)
+	}
+	if got := c.PairsWithin(0, 1, 31*60, 30); got != 0 {
+		t.Errorf("a ride longer than the threshold: %v pairs", got)
+	}
+}
+
+// A trip chooses where to get off: jobs reached by a short walk from one station and a
+// long bus ride from another count through the quicker one, and a pair whose best plan
+// never rides the train is not a rail pair.
+func TestZonesPairsChooseStations(t *testing.T) {
+	T := &Times{
+		Sec:       [][]float64{{0, 600, 1200}, {600, 0, 600}, {1200, 600, 0}},
+		Transfers: [][]int8{{0, 0, 1}, {0, 0, 0}, {1, 0, 0}},
+	}
+	n := &Net{Used: []bool{true, true, true}}
+	z := &Zones{
+		Pop:  []float64{100, 0, 0},
+		Jobs: []float64{0, 10, 20},
+		pop:  [][]zopt{{{st: 0, t: 300, share: 1}}, nil, nil},
+		jobs: [][]zopt{nil,
+			{{st: 1, t: 1500, share: 1}, {st: 2, t: 120, share: 1}}, // bus from 1, or walk from 2
+			{{st: 0, t: 200, share: 1}}},                            // next to the origin's own station
+	}
+	pairs, one := z.Pairs(n, T, []float64{30}, 30)
+	// Zone 1: via station 2: 300 + 1200 + 120 = 27 min ≤ 30 (via 1 would be 40). Zone 2
+	// is reached without riding: not counted.
+	if pairs[0] != 100*10 {
+		t.Errorf("pairs: %v, want 1000", pairs[0])
+	}
+	if one != 0 {
+		t.Errorf("the only rail pair needs a transfer; one-seat share %v", one)
+	}
+}

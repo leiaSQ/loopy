@@ -25,6 +25,11 @@ contrib/poll-when-keyed.sh &        # or install contrib/loopy-poll.service
 ./loopy map -group A40 -period pm -out a40-pm.pdf
 ./loopy loop -out loop.pdf C13-d0-1 # the report and its figure
 ./loopy loop -out loops.pdf all     # every configured loop
+
+./loopy rail import                 # Metrorail plan layers from the ArcGIS GDB (needs ogr2ogr)
+./loopy rail fetch                  # feeder operators' bus GTFS (rate-capped)
+./loopy rail -csv stations.csv      # station pairs before/after the plan in rail.json
+./loopy rail pair "Columbia Heights" Rosslyn
 ```
 
 Everything goes under `data/` (`-data` to move it). The API key lives outside the repo.
@@ -41,6 +46,7 @@ Everything goes under `data/` (`-data` to move it). The API key lives outside th
 | people | `internal/census` | TIGER 2020 blocks (POP20) + LODES8 WAC jobs; a block counts when its internal point is within the walk distance |
 | corrected people | `internal/layer` | `loopy layer`: LODES and Census corrected per `LODES_CORRECTIONS_PLAN.md`, every change in a ledger; `loop` and `map` use it by default (`-people raw` for the old counts), and count its large blocks building by building |
 | cost/benefit | `internal/loop/analyze.go` | loop time vs bypass at each run's own corridor speed; residents/jobs only the loop serves; Metro stations only the loop reaches |
+| rail plans | `internal/rail` | `loopy rail`: today's network from the rail GTFS, plan services from `rail.json`; resident×job station pairs within a door-to-door time, before and after, and what each plan segment adds |
 | figures | `internal/render` | tdewolff/canvas to PDF/SVG/PNG; every layer optional |
 
 Everything is projected to UTM 18N (metres) on input; there is no cgo dependency besides
@@ -60,6 +66,18 @@ where to put them. Reading the COG geodatabase needs GDAL's `ogr2ogr`.
 
 Reports: `outputs/diagnostics/summary.md` (phase 3), `outputs/run_report.md` (phases
 4-8), `outputs/qa/QA_REPORT.md` and `outputs/qa/served_before_after.md`.
+
+## Rail expansion
+
+`rail.json` holds a Metrorail plan as services (ordered station lists with a headway and a
+class), plus variants that take parts out so the report can say what each adds. Today's
+network comes from WMATA's rail GTFS, timetable and peak headways included; new legs are
+timed along the plan's drawn lines with a run-time model calibrated against that
+timetable. People reach stations on foot or by one feeder bus ride: Metrobus plus
+Ride On, TheBus, Fairfax Connector, ART, DASH, CUE and Loudoun (`loopy rail fetch`).
+`RAIL_EXTENSIONS.md` summarises what each extension of the current plan adds. The plan's geometry is read from the ArcGIS geodatabase named in `rail.json`
+by `loopy rail import`; the Inner Loop's stations, placed by hand, are in
+`rail/inner_loop_stations.csv`. `loopy -h rail` has the method and its limits.
 
 ## Checks
 
@@ -83,3 +101,6 @@ report (about every 8 s), which bounds how fine speed bins can usefully be.
 - No stop-level ridership: riders boarding inside the loop are not weighed (`-riders`
   gives a rough through-rider multiplier).
 - Loop detection is geometric; check each hit on its figure before drawing conclusions.
+- `loopy rail` feeds stations with one bus ride (Metrobus and the local operators in
+  `rail.json`, today's bus network in every scenario), ignores crowding, and waits half
+  the configured headway.

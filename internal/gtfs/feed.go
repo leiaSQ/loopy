@@ -27,6 +27,7 @@ type Trip struct {
 
 type Stop struct {
 	ID, Code, Name string
+	Parent         string // parent_station: a rail platform's station, "" for bus stops
 	Lon, Lat       float64
 	XY             geo.XY
 }
@@ -117,7 +118,7 @@ func Load(path string, routes []string, withTimes bool) (*Feed, error) {
 		if err1 != nil || err2 != nil {
 			return nil // parent stations etc. without coordinates
 		}
-		s := &Stop{ID: r.get("stop_id"), Code: r.get("stop_code"), Name: r.get("stop_name"), Lon: lon, Lat: lat, XY: geo.ToUTM(lon, lat)}
+		s := &Stop{ID: r.get("stop_id"), Code: r.get("stop_code"), Name: r.get("stop_name"), Parent: r.get("parent_station"), Lon: lon, Lat: lat, XY: geo.ToUTM(lon, lat)}
 		f.Stops[s.ID] = s
 		return nil
 	})
