@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Metrorail Build Planner</title>
+<meta name="description" content="Order a Metrorail expansion plan under a capital budget: the three best construction schedules for your assumptions.">
+<style>
+:root {
+  --surface: #ffffff;
+  --page: #f6f6f4;
+  --ink: #1d1d1f;
+  --muted: #5f6368;
+  --line: #dcdcd7;
+  --band: rgba(0,0,0,.045);
+  --accent: #0b5cad;
+  --accent-ink: #ffffff;
+  --error: #b3261e;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --surface: #17181b;
+    --page: #0f1012;
+    --ink: #ececef;
+    --muted: #a0a4ab;
+    --line: #2d2f34;
+    --band: rgba(255,255,255,.06);
+    --accent: #6aa7ec;
+    --accent-ink: #0f1012;
+    --error: #f2b8b5;
+  }
+}
+:root[data-theme="dark"] {
+  --surface: #17181b;
+  --page: #0f1012;
+  --ink: #ececef;
+  --muted: #a0a4ab;
+  --line: #2d2f34;
+  --band: rgba(255,255,255,.06);
+  --accent: #6aa7ec;
+  --accent-ink: #0f1012;
+  --error: #f2b8b5;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+main { max-width: 1120px; margin: 0 auto; padding: 24px 16px 64px; }
+h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: -.01em; }
+h2 { font-size: 15px; margin: 0 0 10px; }
+p.lede { color: var(--muted); margin: 0 0 20px; max-width: 70ch; }
+form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+fieldset {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  padding: 14px 16px 16px;
+  margin: 0;
+  min-width: 0;
+}
+legend { font-weight: 600; padding: 0 4px; }
+label.row {
+  display: grid;
+  grid-template-columns: 1fr 92px;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+  font-size: 14px;
+}
+label.check { display: flex; gap: 8px; align-items: center; margin: 8px 0 0; font-size: 14px; }
+input, select {
+  font: inherit;
+  color: var(--ink);
+  background: var(--page);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 4px 6px;
+  width: 100%;
+  min-width: 0;
+}
+input[type=checkbox] { width: auto; }
+table.costs { width: 100%; border-collapse: collapse; font-size: 14px; }
+table.costs th { text-align: left; font-weight: 500; color: var(--muted); padding: 2px 4px; }
+table.costs td { padding: 3px 4px; }
+table.costs td:first-child { white-space: nowrap; }
+.hint { color: var(--muted); font-size: 13px; margin: 8px 0 0; }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 4px 0 24px; }
+button {
+  font: inherit;
+  font-weight: 600;
+  background: var(--accent);
+  color: var(--accent-ink);
+  border: 0;
+  border-radius: 8px;
+  padding: 9px 18px;
+  cursor: pointer;
+}
+button:disabled { opacity: .55; cursor: progress; }
+a, .link { color: var(--accent); }
+.link { background: none; border: 0; padding: 0; font-weight: 400; cursor: pointer; text-decoration: underline; }
+#status { color: var(--muted); font-size: 14px; }
+#status.error { color: var(--error); }
+.key { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--muted); margin: 0 0 12px; }
+.key span { display: inline-flex; align-items: center; gap: 6px; }
+.key svg { flex: none; }
+.plan {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 16px;
+  margin-bottom: 18px;
+}
+.plan svg { width: 100%; height: auto; display: block; }
+.plan .loopy-chart .ink { fill: var(--ink); }
+.plan .loopy-chart .muted { fill: var(--muted); }
+.plan .loopy-chart .band { fill: var(--band); fill-opacity: 1; }
+.plan .loopy-chart .rule { stroke: var(--muted); }
+.plan .loopy-chart .edge { stroke: var(--ink); }
+.plan .loopy-chart .halo { stroke: var(--surface); }
+.scroll { overflow-x: auto; }
+.scroll svg { min-width: 680px; }
+details { margin-top: 10px; font-size: 14px; }
+summary { cursor: pointer; color: var(--accent); }
+table.steps { border-collapse: collapse; margin-top: 8px; width: 100%; font-variant-numeric: tabular-nums; }
+table.steps th, table.steps td { padding: 4px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+table.steps th { color: var(--muted); font-weight: 500; }
+table.steps td:nth-child(3), table.steps th:nth-child(3) { text-align: left; white-space: normal; }
+.swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+footer { color: var(--muted); font-size: 13px; margin-top: 28px; max-width: 80ch; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Metrorail build planner</h1>
+  <p class="lede">The plan's projects, ordered to serve the most resident–job pairs within <span id="headline">45</span> minutes by rail, summed over the years. Change the assumptions and the page finds the three best schedules, each opening with a different sequence of projects.</p>
+
+  <form id="f" autocomplete="off">
+    <fieldset>
+      <legend>Schedule</legend>
+      <label class="row">First year of work <input id="start_year" type="number" min="2026" max="2080" step="1"></label>
+      <label class="row">Years planned <input id="years" type="number" min="10" max="80" step="1"></label>
+      <label class="row">Track a year (miles) <input id="miles" type="number" min="0.5" max="20" step="0.5"></label>
+      <label class="row">Teams
+        <select id="teams"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></label>
+      <label class="row">Design years per project <input id="design_years" type="number" min="0" max="10" step="0.5"></label>
+      <label class="row">Design share of cost (%) <input id="design_share" type="number" min="0" max="50" step="1"></label>
+      <p class="hint">Each team designs its project, then builds it when the track crew is free; one crew lays the track for all teams.</p>
+    </fieldset>
+    <fieldset>
+      <legend>Money</legend>
+      <label class="row">Per capital cycle ($ bn) <input id="per_cycle" type="number" min="0.5" max="200" step="0.5"></label>
+      <label class="row">Cycle length (years) <input id="cycle_years" type="number" min="1" max="20" step="1"></label>
+      <label class="check"><input id="no_budget" type="checkbox"> No money limit</label>
+      <label class="row">Discount a year (%) <input id="discount" type="number" min="0" max="10" step="0.5"></label>
+      <label class="check"><input id="growth" type="checkbox"> Residents and jobs grow on the 2010–2020 trend</label>
+      <p class="hint">Money for expansion arrives at the start of each cycle; what is not spent carries over.</p>
+    </fieldset>
+    <fieldset>
+      <legend>Unit costs ($ M)</legend>
+      <table class="costs" id="costs"><thead><tr><th>type</th><th>per km</th><th>per station</th></tr></thead><tbody></tbody></table>
+    </fieldset>
+  </form>
+  <div class="actions">
+    <button id="go" type="button" disabled>Loading the model…</button>
+    <button class="link" id="reset" type="button">Reset to the model's assumptions</button>
+    <span id="status" role="status"></span>
+  </div>
+
+  <div class="key" aria-label="Chart key">
+    <span><svg width="26" height="12"><defs><pattern id="kh" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#000" stroke-opacity=".18" stroke-width="2"/></pattern></defs><rect width="26" height="12" fill="#009CDE" fill-opacity=".3"/><rect width="26" height="12" fill="url(#kh)"/></svg>design</span>
+    <span><svg width="26" height="12"><rect width="26" height="12" fill="#009CDE"/></svg>construction</span>
+    <span><svg width="26" height="12"><defs><pattern id="kp" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="7" height="7" fill="#fff" fill-opacity=".35"/><line x1="0" y1="0" x2="0" y2="7" stroke="#fff" stroke-width="3"/></pattern></defs><rect width="26" height="12" fill="#009CDE"/><rect width="26" height="12" fill="url(#kp)"/></svg>paused for money</span>
+    <span><svg width="26" height="12"><line x1="0" x2="26" y1="6" y2="6" stroke="#009CDE" stroke-width="2" stroke-dasharray="3 3"/></svg>designed, waiting for the track crew</span>
+    <span>Bands: capital cycles. Hover a box for its dates.</span>
+  </div>
+  <div id="plans"></div>
+
+  <footer id="about"></footer>
+</main>
+<script src="data.js"></script>
+<script src="plan.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const KM_PER_MI = 1.609344;
+let TYPES = []; // build types the projects use, in order of first use
+let model = null;
+
+async function gunzip(b64) {
+  const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  const stream = new Blob([bin]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+function defaults() {
+  const p = model.params, b = p.budget;
+  const s = {
+    start_year: p.start_year, years: p.years, miles: +(p.km_per_year / KM_PER_MI).toFixed(2),
+    teams: p.teams || 1, design_years: p.design_years || 0, design_share: Math.round(100 * (p.design_share || 0)),
+    per_cycle: b ? b.per_cycle_musd / 1000 : 10, cycle_years: b ? b.cycle_years : 6, no_budget: !b,
+    discount: 100 * (p.discount || 0), growth: true, costs: {}
+  };
+  for (const t of TYPES) s.costs[t] = [model.costs.per_km[t] ?? "", model.costs.per_station[t] ?? ""];
+  return s;
+}
+
+function buildCostTable() {
+  const body = $("costs").tBodies[0];
+  for (const t of TYPES) {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td>${t.replace("-", " ")}</td>` +
+      `<td><input type="number" min="0" step="10" data-type="${t}" data-k="0" aria-label="${t} per km"></td>` +
+      `<td><input type="number" min="0" step="5" data-type="${t}" data-k="1" aria-label="${t} per station"></td>`;
+    body.appendChild(tr);
+  }
+}
+
+const FIELDS = ["start_year", "years", "miles", "teams", "design_years", "design_share", "per_cycle", "cycle_years", "discount"];
+
+function setForm(s) {
+  for (const k of FIELDS) $(k).value = s[k];
+  $("no_budget").checked = s.no_budget;
+  $("growth").checked = s.growth;
+  for (const el of $("costs").querySelectorAll("input")) el.value = (s.costs[el.dataset.type] || [])[+el.dataset.k] ?? "";
+  $("per_cycle").disabled = $("cycle_years").disabled = s.no_budget;
+}
+
+function getForm() {
+  const s = { costs: {} };
+  for (const k of FIELDS) s[k] = +$(k).value;
+  s.no_budget = $("no_budget").checked;
+  s.growth = $("growth").checked;
+  for (const t of TYPES) s.costs[t] = ["", ""];
+  for (const el of $("costs").querySelectorAll("input")) s.costs[el.dataset.type][+el.dataset.k] = el.value === "" ? "" : +el.value;
+  return s;
+}
+
+function inputs(s) {
+  const per_km = {}, per_station = {};
+  for (const t of TYPES) {
+    if (s.costs[t][0] !== "") per_km[t] = s.costs[t][0];
+    if (s.costs[t][1] !== "") per_station[t] = s.costs[t][1];
+  }
+  return {
+    params: {
+      km_per_year: s.miles * KM_PER_MI, years: s.years, start_year: s.start_year, discount: s.discount / 100,
+      teams: s.teams, design_years: s.design_years, design_share: s.design_share / 100,
+      budget: s.no_budget ? null : { per_cycle_musd: s.per_cycle * 1000, cycle_years: s.cycle_years }
+    },
+    costs: { per_km, per_station },
+    no_growth: !s.growth,
+    starts: 16
+  };
+}
+
+function check(s) {
+  if (!(s.years >= 10 && s.years <= 80)) return "Years planned must be 10 to 80.";
+  if (!(s.miles > 0)) return "Track a year must be positive.";
+  if (!s.no_budget && !(s.per_cycle > 0 && s.cycle_years > 0)) return "The budget and cycle length must be positive.";
+  if (!(s.start_year >= 2026)) return "The first year must be 2026 or later.";
+  return "";
+}
+
+const fmtYear = y => y == null ? "—" : String(Math.floor(y + 1e-9));
+const fmtOpen = y => y == null ? "after the horizon" : String(Math.ceil(y - 1e-9));
+const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+function render(res) {
+  const color = Object.fromEntries(model.projects.map(p => [p.name, p.color || "#888"]));
+  $("plans").innerHTML = res.plans.map((p, k) => {
+    const rows = p.steps.map((s, i) => `<tr><td>${i + 1}</td><td>${s.team || "—"}</td>` +
+      `<td><span class="swatch" style="background:${color[s.project]}"></span>${esc(s.project)}</td>` +
+      `<td>$${(s.cost_musd / 1000).toFixed(1)} bn</td><td>${fmtYear(s.design_start)}</td><td>${fmtYear(s.build_start)}</td>` +
+      `<td>${fmtOpen(s.open)}</td><td>${s.paused_years > 0.05 ? s.paused_years.toFixed(1) + " yr" : ""}</td>` +
+      `<td>${s.open != null ? "+" + (s.gain / 1e9).toFixed(1) + " bn" : ""}</td></tr>`).join("");
+    return `<section class="plan"><div class="scroll">${p.svg}</div>
+      <details><summary>Plan ${k + 1} as a table</summary><div class="scroll"><table class="steps">
+      <thead><tr><th>#</th><th>team</th><th>project</th><th>cost</th><th>design from</th><th>build from</th><th>opens</th><th>paused</th><th>pairs added</th></tr></thead>
+      <tbody>${rows}</tbody></table></div></details></section>`;
+  }).join("");
+}
+
+function saveHash(s) {
+  try { history.replaceState(null, "", "#" + encodeURIComponent(JSON.stringify(s))); } catch (e) {}
+}
+
+function readHash() {
+  if (location.hash.length < 2) return null;
+  try { return Object.assign(defaults(), JSON.parse(decodeURIComponent(location.hash.slice(1)))); } catch (e) { return null; }
+}
+
+function run() {
+  const s = getForm();
+  const bad = check(s);
+  const st = $("status");
+  st.classList.toggle("error", !!bad);
+  if (bad) { st.textContent = bad; return; }
+  saveHash(s);
+  $("go").disabled = true;
+  st.textContent = "Finding plans…";
+  // Let the page paint before the planner holds the main thread.
+  setTimeout(() => {
+    const t0 = performance.now();
+    const res = JSON.parse(loopyPlan(JSON.stringify(inputs(s))));
+    $("go").disabled = false;
+    if (res.error) { st.classList.add("error"); st.textContent = res.error; return; }
+    render(res);
+    st.textContent = `Done in ${((performance.now() - t0) / 1000).toFixed(1)} s.`;
+  }, 30);
+}
+
+window.loopyReady = () => {};
+
+(async function start() {
+  try {
+    const data = JSON.parse(new TextDecoder().decode(await gunzip(window.LOOPY_DATA)));
+    model = data;
+    TYPES = [...new Set(data.projects.flatMap(p => (p.build || []).map(b => b.type)))];
+    $("headline").textContent = data.headline;
+    buildCostTable();
+    setForm(readHash() || defaults());
+    const ready = new Promise(r => { window.loopyReady = r; });
+    const go = new Go();
+    const { instance } = await WebAssembly.instantiate(await gunzip(window.LOOPY_WASM), go.importObject);
+    go.run(instance);
+    await ready;
+    const init = JSON.parse(loopyInit(JSON.stringify({ projects: data.projects, table: data.table })));
+    if (init.error) throw new Error(init.error);
+    const last = data.knots[data.knots.length - 1];
+    $("about").innerHTML = `Model generated ${data.generated} by loopy (loopy rail web). ` +
+      `Pairs come from the full network model: walk and one-bus access to stations, timetabled and modelled run times, waits and transfers, ` +
+      `for every buildable set of the plan's projects, with residents growing on each area's 2010–2020 census trend and jobs with the region, ` +
+      `stored every five years to ${last} and interpolated. Headways, walking distance and feeder buses are fixed when the page is generated; ` +
+      `the schedule, money, costs and growth here are not. Infill stations on existing lines (River Terrace) are left out of the schedule and count as open throughout.`;
+    $("go").textContent = "Find plans";
+    $("go").disabled = false;
+    run();
+  } catch (e) {
+    $("status").classList.add("error");
+    $("status").textContent = "Could not load the planner: " + e.message;
+  }
+})();
+
+$("go").addEventListener("click", run);
+$("reset").addEventListener("click", () => { setForm(defaults()); run(); });
+$("no_budget").addEventListener("change", e => { $("per_cycle").disabled = $("cycle_years").disabled = e.target.checked; });
+$("f").addEventListener("submit", e => { e.preventDefault(); run(); });
+</script>
+</body>
+</html>
