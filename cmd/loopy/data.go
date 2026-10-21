@@ -48,10 +48,55 @@ func selectDays(data, sel string) ([]string, error) {
 	return slices.Compact(out), nil
 }
 
+// describeDays names the RT days a figure's speeds come from, briefly enough for a
+// footer: "1 day, 2026-10-08", "4 days, 2026-10-13 to 10-16" when consecutive, else
+// "5 days between 2026-10-08 and 10-16".
+func describeDays(days []string) string {
+	if len(days) == 0 {
+		return "no days"
+	}
+	first, last := days[0], days[len(days)-1]
+	if len(days) == 1 {
+		return "1 day, " + first
+	}
+	short := last
+	if first[:5] == last[:5] {
+		short = last[5:] // same year: MM-DD
+	}
+	t0, err0 := time.Parse(time.DateOnly, first)
+	t1, err1 := time.Parse(time.DateOnly, last)
+	if err0 == nil && err1 == nil && int(t1.Sub(t0).Hours()/24)+1 == len(days) {
+		return fmt.Sprintf("%d days, %s to %s", len(days), first, short)
+	}
+	return fmt.Sprintf("%d days between %s and %s", len(days), first, short)
+}
+
+// lastRuns remembers the most recent loadRuns result. A loop's report and its figure
+// replay the same route and days, and a route's loops come one after another in
+// `loopy loop all`, so one entry halves the replay work without holding every route's
+// runs in memory.
+var lastRuns struct {
+	key  string
+	runs []*speed.Run
+	feed *gtfs.Feed
+}
+
 // loadRuns replays the archive for the given days and routes and matches every run
 // against the static GTFS that was in force on its service day. It returns the runs and
 // the newest feed used, for geometry and stop names.
 func loadRuns(data string, routes, days []string) ([]*speed.Run, *gtfs.Feed, error) {
+	key := data + "|" + strings.Join(routes, ",") + "|" + strings.Join(days, ",")
+	if lastRuns.key == key {
+		return lastRuns.runs, lastRuns.feed, nil
+	}
+	runs, feed, err := replayRuns(data, routes, days)
+	if err == nil {
+		lastRuns.key, lastRuns.runs, lastRuns.feed = key, runs, feed
+	}
+	return runs, feed, err
+}
+
+func replayRuns(data string, routes, days []string) ([]*speed.Run, *gtfs.Feed, error) {
 	feeds := map[string]*gtfs.Feed{} // by zip path
 	var newest *gtfs.Feed
 	feedFor := func(day time.Time) *gtfs.Feed {

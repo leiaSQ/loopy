@@ -95,3 +95,19 @@ func keys() []string {
 	}
 	return out
 }
+
+func TestDescribeDays(t *testing.T) {
+	for _, c := range []struct {
+		in   []string
+		want string
+	}{
+		{[]string{"2026-10-08"}, "1 day, 2026-10-08"},
+		{[]string{"2026-10-13", "2026-10-14", "2026-10-15", "2026-10-16"}, "4 days, 2026-10-13 to 10-16"},
+		{[]string{"2026-10-08", "2026-10-13", "2026-10-16"}, "3 days between 2026-10-08 and 10-16"},
+		{nil, "no days"},
+	} {
+		if got := describeDays(c.in); got != c.want {
+			t.Errorf("describeDays(%v) = %q, want %q", c.in, got, c.want)
+		}
+	}
+}

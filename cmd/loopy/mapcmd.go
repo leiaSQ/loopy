@@ -125,8 +125,10 @@ func drawFigure(ctx context.Context, o *mapOpts, rep *loop.Report) error {
 	// Speeds need the RT archive; without it the figure falls back to plain routes.
 	var runs []*speed.Run
 	var feed *gtfs.Feed
+	var speedDays []string
 	if o.has("speed") || lp != nil {
 		ds, err := selectDays(o.cm.data, o.days)
+		speedDays = ds
 		if err == nil && len(ds) > 0 {
 			runs, feed, err = loadRuns(o.cm.data, o.routes, ds)
 		}
@@ -321,7 +323,8 @@ func drawFigure(ctx context.Context, o *mapOpts, rep *loop.Report) error {
 		notes = append(notes, peopleNote[o.people])
 	}
 	if len(runs) > 0 {
-		notes = append(notes, "Speeds: WMATA GTFS-RT vehicle positions, polled every 5 s; dwell time included. Generated "+time.Now().Format("2006-01-02")+" by loopy.")
+		// No wider than the people line above it: the legends share the bottom band.
+		notes = append(notes, "Speeds: WMATA GTFS-RT, "+describeDays(speedDays)+"; dwell included. loopy, "+time.Now().Format("2006-01-02")+".")
 	}
 	m.Note(notes...)
 	if err := m.Write(o.out); err != nil {
