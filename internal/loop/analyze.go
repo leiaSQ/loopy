@@ -328,12 +328,16 @@ func (r *Report) times(in Inputs) {
 }
 
 // addTwins finds siblings that run the same streets as this loop, the opposite curb of
-// it, and adds their stops to LoopStops. Two loops are twins when most of either one's
-// loop stops lie within 120 m of the other's path; checking both ways keeps the relation
-// symmetric when one of them has only a stop or two. A loop is cut in both directions or
-// not at all, so its benefit is everyone either direction's loop stops reach, and the
-// opposite curb is no alternative. A different loop of the same route keeps its stops
-// as alternatives.
+// it, and adds their stops to LoopStops. Two loops are twins when at least half of each
+// one's loop stops lie within 120 m of the other's path. Checking both ways keeps the
+// relation symmetric, and keeps a short loop from taking in the stops of a longer one of
+// the same route that runs its streets and then carries on elsewhere (M52-d0-1 and
+// M52-d0-2).
+// Twins on this loop's own pattern are the same buses and left out; of several on one
+// other pattern only the one closest to this loop's length counts, so no run's time is
+// added twice (P20-d1-4 and P20-d1-6). A loop is cut in both directions or not at all,
+// so its benefit is everyone either direction's loop stops reach, and the opposite curb
+// is no alternative. A different loop of the same route keeps its stops as alternatives.
 func (r *Report) addTwins(in Inputs) {
 	mostlyOn := func(stops []gtfs.PatternStop, path *geo.Line) bool {
 		near := 0
@@ -342,21 +346,38 @@ func (r *Report) addTwins(in Inputs) {
 				near++
 			}
 		}
-		return len(stops) > 0 && 2*near > len(stops)
+		return len(stops) > 0 && 2*near >= len(stops)
 	}
 	pa, a0, b0 := findPattern(in.Feed, r.Loop)
 	own := pa.Stops[a0+1 : b0]
+	type twin struct {
+		name  string
+		inner []gtfs.PatternStop
+		diff  float64 // |length - this loop's length|, m
+	}
+	best := map[*gtfs.Pattern]twin{}
+	var order []*gtfs.Pattern
 	for _, sib := range in.Siblings {
 		p, a, b := findPattern(in.Feed, sib)
-		if p == nil || b-a < 2 {
+		if p == nil || p == pa || b-a < 2 {
 			continue
 		}
 		inner := p.Stops[a+1 : b]
-		if !mostlyOn(inner, r.Path) && !mostlyOn(own, p.Shape.Slice(p.Stops[a].M, p.Stops[b].M)) {
+		if !mostlyOn(inner, r.Path) || !mostlyOn(own, p.Shape.Slice(p.Stops[a].M, p.Stops[b].M)) {
 			continue
 		}
-		r.Twins = append(r.Twins, sib.Name)
-		for _, st := range inner {
+		t := twin{sib.Name, inner, math.Abs(p.Stops[b].M - p.Stops[a].M - (r.B - r.A))}
+		if cur, ok := best[p]; !ok {
+			order = append(order, p)
+			best[p] = t
+		} else if t.diff < cur.diff {
+			best[p] = t
+		}
+	}
+	for _, p := range order {
+		t := best[p]
+		r.Twins = append(r.Twins, t.name)
+		for _, st := range t.inner {
 			if !slices.Contains(r.LoopStops, st.StopID) {
 				r.LoopStops = append(r.LoopStops, st.StopID)
 			}

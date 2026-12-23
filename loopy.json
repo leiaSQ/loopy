@@ -1161,16 +1161,8 @@
       "route": "P20",
       "direction": 0,
       "entry_stop": "9942",
-      "exit_stop": "12101",
-      "note": "auto-detected on shape P20:07: 7100 m loop, 2459 m straight-line gap"
-    },
-    {
-      "name": "P20-d0-3",
-      "route": "P20",
-      "direction": 0,
-      "entry_stop": "9942",
-      "exit_stop": "9986",
-      "note": "auto-detected on shape P20:08: 2750 m loop, 448 m straight-line gap"
+      "exit_stop": "9994",
+      "note": "Old Greenbelt loop, back on Greenbelt Rd at Walker Dr; auto-detected on shape P20:07 as running on to Greenbelt Metro (7100 m, 2459 m gap), which took in Beltway Plaza and Cherrywood Ln"
     },
     {
       "name": "P20-d1-4",
