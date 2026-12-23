@@ -46,7 +46,7 @@ func (c *common) define(fs *flag.FlagSet) {
 func (c *common) load() (*config.Config, error) { return config.Load(c.config) }
 
 func commands() []*command {
-	return []*command{initCmd(), pollCmd(), archiveCmd(), fetchCmd(), layerCmd(), routesCmd(), speedCmd(), mapCmd(), loopCmd(), railCmd()}
+	return []*command{initCmd(), pollCmd(), archiveCmd(), fetchCmd(), layerCmd(), routesCmd(), speedCmd(), mapCmd(), loopCmd(), accessCmd(), circuityCmd(), railCmd()}
 }
 
 func main() {

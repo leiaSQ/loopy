@@ -251,6 +251,49 @@ var helpTopics = []helpTopic{
 		see:   []string{"routes", "map", "periods"},
 	},
 	{
+		key:     "access",
+		aliases: []string{"destinations", "jane"},
+		title:   "Access to Destinations with and without a loop",
+		cmd:     "access",
+		usage:   []string{"loopy access [flags] NAME[=LABEL]...", `loopy access -csv access.csv -tex access.tex "F20-d0-1=F20 West Falls Church" P60-d0-1`},
+		body: []string{
+			"Counts the jobs, schools, hospitals, grocery stores and universities the average resident can reach within 30 and 60 minutes, by transit and on foot, the way Remix's Network Jane does: from every populated place in the region, at departure times spread over the day, averaged over residents. Then it counts again with each loop cut, and place by place the difference is what the loop does for access.",
+			"",
+			"- today: every operator's timetable (WMATA bus and rail, and the feeds in rail.json) on -dates. Two-hour windows of departures, one every 7 minutes: 7am, 11am, 4pm and 8pm on weekdays, noon on weekends. Travel time starts at the departure, so waiting counts.",
+			"- cut: trips in both directions skip the loop's stops and run everything after it earlier, by the median time `loopy loop` observes the loop to add in that period (all-day median where fewer than 20 runs were seen). The bypass is never timetabled faster than 40 km/h, so a loop the timetable gives less time than buses really take saves less here than in `loopy loop`.",
+			"- cut + reinvested: the bus hours that saves run more trips on the same route, every headway shorter by the same share.",
+			"",
+			"Cutting a loop also moves the moments its buses meet other routes, which helps some people and hurts others by chance. -check measures that chance alone; read a cut's changes against it.",
+			"",
+			"Residents are those of the corrected layer's jurisdictions. Results are given for the region, each jurisdiction, people near the route, and people near only the loop's stops. Walking is at 400 m in 5 minutes over the OSM network. Schools and universities are NCES's, hospitals and grocery stores OpenStreetMap's.",
+			"",
+			"Not modelled: crowding, fares, late buses (the timetable is taken at its word, apart from the loop's time), MARC and VRE.",
+		},
+		flags: []string{"dates", "days", "max-walk", "walk", "approach", "people", "layer-config", "rail-config", "csv", "tex", "total", "check", "near", "sample"},
+		see:   []string{"loop", "layer", "rail"},
+	},
+	{
+		key:     "circuity",
+		aliases: []string{"directness"},
+		title:   "how far out of its way a route goes",
+		cmd:     "circuity",
+		usage:   []string{"loopy circuity [flags] ROUTE|GROUP...", "loopy circuity all"},
+		body: []string{
+			"Circuity is a route's length from its first stop to its last over that of the most direct path between them: 1.00 is as direct as the streets allow, 1.50 is half as long again. Only the ends count; the direct path need not pass the stops between.",
+			"",
+			"The direct path is the shortest drive over the OSM roads that obeys one-way streets, turn restrictions (bus exemptions included) and barriers, and makes no U-turns. These are closed to it, except the stretches the route itself drives:",
+			"",
+			"- highways: motorways, their ramps, and the parkways closed to commercial vehicles (George Washington, Rock Creek, Clara Barton, Suitland, Baltimore-Washington)",
+			"- restricted roads: private, permit or no access for buses, and service roads (car parks, driveways, alleys) not signed for buses",
+			"",
+			"Trunk roads such as US-50 and US-29 are open: buses use them as ordinary arterials. Shortest is not fastest, and low bridges, weight limits, streets too tight for a bus, turns banned only at some hours and U-turn bans across a median are not checked, so look at the path with -geojson before quoting a high figure.",
+			"",
+			"A variant whose ends are closer than a tenth of its length is a circuit and gets no figure. Where no legal path on the map is shorter than the route, circuity is 1. The whole-route figure weighs each variant by its weekday trips. The first run reads the road rules from the OSM extracts and keeps them in data/osm/drive.gob.",
+		},
+		flags: []string{"variants", "csv", "tex", "geojson"},
+		see:   []string{"routes", "loop"},
+	},
+	{
 		key:     "rail",
 		aliases: []string{"metrorail", "expansion", "pairs", "plan", "deinterline"},
 		title:   "judge a Metrorail expansion by the station pairs it connects",
@@ -378,6 +421,8 @@ FIND
 ANALYSE
   speed -group G          observed speed along routes, vs schedule         speed
   loop NAME               loop time cost vs residents/jobs it alone serves loop
+  access NAME...          destinations in reach with and without a loop    access
+  circuity ROUTE...       route length over the most direct legal drive     circuity
   map -group G | -loop N  figure: speeds, streets, walksheds, density      map
   rail                    rail plan: station pairs before and after        rail
   -period P               am | midday | pm | evening | weekend | all       periods

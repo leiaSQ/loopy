@@ -25,6 +25,8 @@ contrib/poll-when-keyed.sh &        # or install contrib/loopy-poll.service
 ./loopy map -group A40 -period pm -out a40-pm.pdf
 ./loopy loop -out loop.pdf C13-d0-1 # the report and its figure
 ./loopy loop -out loops.pdf all     # every configured loop
+./loopy access -tex access.tex F20-d0-1 P60-d0-1   # destinations in reach with and without loops
+./loopy circuity frequent-loops                    # route length over the most direct legal drive
 
 ./loopy rail import                 # Metrorail plan layers from the ArcGIS GDB (needs ogr2ogr)
 ./loopy rail fetch                  # feeder operators' bus GTFS (rate-capped)
@@ -50,6 +52,8 @@ Everything goes under `data/` (`-data` to move it). The API key lives outside th
 | people | `internal/census` | TIGER 2020 blocks (POP20) + LODES8 WAC jobs; a block counts when its internal point is within the walk distance |
 | corrected people | `internal/layer` | `loopy layer`: LODES and Census corrected per `LODES_CORRECTIONS_PLAN.md`, every change in a ledger; `loop` and `map` use it by default (`-people raw` for the old counts), and count its large blocks building by building |
 | cost/benefit | `internal/loop/analyze.go` | loop time vs bypass at each run's own corridor speed; residents/jobs only the loop serves; Metro stations only the loop reaches |
+| access to destinations | `internal/access` | `loopy access`: jobs, schools, hospitals, groceries and universities the average resident reaches in 30/60 min by transit and on foot, today, with a loop cut, and with its bus hours reinvested as frequency; needs `loopy rail fetch` for the other operators' timetables |
+| circuity | `internal/circuity`, `internal/osm/drive.go` | `loopy circuity`: route length over the shortest legal drive between its ends, without highways or restricted roads the route does not use itself |
 | rail plans | `internal/rail` | `loopy rail`: today's network from the rail GTFS, plan services from `rail.json`; resident×job station pairs within a door-to-door time, before and after, and what each plan segment adds |
 | figures | `internal/render` | tdewolff/canvas to PDF/SVG/PNG; every layer optional |
 
@@ -124,7 +128,8 @@ report (about every 8 s), which bounds how fine speed bins can usefully be.
 
 ## Known limits
 
-- One-way streets and turn restrictions are not modelled in the bypass route.
+- One-way streets and turn restrictions are not modelled in the bypass route (they are in
+  `loopy circuity`, which does not check bridge heights or whether a bus fits a street).
 - Block coverage uses each block's internal point; large suburban blocks are all-or-nothing
   unless the corrected layer is built, which splits blocks over 40 acres by OSM building.
 - Transfer value is flagged (Metrorail within 250 m) but not quantified; loop time at a
@@ -132,6 +137,8 @@ report (about every 8 s), which bounds how fine speed bins can usefully be.
 - No stop-level ridership: riders boarding inside the loop are not weighed (`-riders`
   gives a rough through-rider multiplier).
 - Loop detection is geometric; check each hit on its figure before drawing conclusions.
+- `loopy access` takes timetables at their word: a loop scheduled for less time than buses
+  really take saves less there than in `loopy loop`. MARC, VRE, fares and crowding are left out.
 - `loopy rail` feeds stations with one bus ride (Metrobus and the local operators in
   `rail.json`, today's bus network in every scenario), ignores crowding and fleet size,
   and waits half the headway the track capacity allows.
