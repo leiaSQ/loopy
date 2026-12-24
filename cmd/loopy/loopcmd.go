@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"log"
 	"math"
 	"os"
@@ -120,6 +121,10 @@ func analyzeLoop(o *mapOpts, feed *gtfs.Feed, lp *config.Loop, runs []*speed.Run
 	} else {
 		log.Printf("no Metrorail check: %v", err)
 	}
+	var err error
+	if in.Ridership, err = loadRidership(o, feed, []string{lp.Route}); err != nil {
+		return nil, err
+	}
 	return loop.Analyze(in)
 }
 
@@ -171,6 +176,7 @@ func printReport(w *os.File, o *mapOpts, f *gtfs.Feed, r *loop.Report, riders fl
 			mins(p.LoopP15), mins(p.LoopP50), mins(p.LoopP85), p.CorridorP50*kmh, mins(p.BypassP50), mins(p.AddedP50), mins(p.AddedP85))
 	}
 	tw.Flush()
+	printRiders(w, o, f, r)
 
 	if r.LoopShed == nil {
 		fmt.Fprintln(w, "\n   coverage: needs OSM and Census layers (loopy fetch osm; loopy fetch census)")
@@ -207,9 +213,56 @@ func printReport(w *os.File, o *mapOpts, f *gtfs.Feed, r *loop.Report, riders fl
 		if u := r.Unique.Total(); u > 0 && busMin > 0 {
 			fmt.Fprintf(w, "     %.0f residents+jobs served only by the loop per daily bus-hour it costs\n", float64(u)/(busMin/60))
 		}
+		if rd := r.Riders; rd != nil && len(rd.Stops) > 0 && busMin > 0 {
+			fmt.Fprintf(w, "     %.0f boardings + alightings at the loop's stops per daily bus-hour it costs%s\n", rd.Loop.Total()/(busMin/60), demoTag(o))
+		}
 		if riders > 0 {
 			fmt.Fprintf(w, "     at %.0f through-riders a trip: %.0f rider-hours a weekday\n", riders, busMin*riders/60)
 		}
+	}
+}
+
+// printRiders reports boardings and alightings at the loop's stops, when there is a
+// ridership file.
+func printRiders(w io.Writer, o *mapOpts, f *gtfs.Feed, r *loop.Report) {
+	rd := r.Riders
+	if rd == nil {
+		return
+	}
+	var stops string
+	switch n := len(rd.Stops) + len(rd.Missing); n {
+	case 0:
+		fmt.Fprintln(w, "\n   riders: the loop has no stops of its own")
+		return
+	case 1:
+		stops = "one stop"
+	default:
+		stops = fmt.Sprintf("%d stops", n)
+	}
+	fmt.Fprintf(w, "\n   riders at the loop's %s, route %s only, average weekday (%s):\n", stops, r.Loop.Route, o.riders.Source)
+	if len(rd.Stops) == 0 {
+		fmt.Fprintln(w, "     no ridership figures")
+		return
+	}
+	fmt.Fprintf(w, "     %.0f boardings, %.0f alightings", rd.Loop.Ons, rd.Loop.Offs)
+	if t := rd.Route.Total(); t > 0 {
+		fmt.Fprintf(w, ": %.1f%% of the route's %.0f", 100*rd.Loop.Total()/t, t)
+	}
+	fmt.Fprintln(w)
+	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
+	for _, s := range rd.Stops[:min(5, len(rd.Stops))] {
+		fmt.Fprintf(tw, "       %s (%s)\t%.0f on\t%.0f off\n", stopName(f, s.StopID), s.StopID, s.Ons, s.Offs)
+	}
+	tw.Flush()
+	if len(rd.Stops) > 5 {
+		fmt.Fprintf(w, "       and %d quieter stops\n", len(rd.Stops)-5)
+	}
+	if len(rd.Missing) > 0 {
+		names := make([]string, len(rd.Missing))
+		for i, id := range rd.Missing {
+			names[i] = fmt.Sprintf("%s (%s)", stopName(f, id), id)
+		}
+		fmt.Fprintf(w, "     no figure for %d, not counted above: %s\n", len(names), strings.Join(names, ", "))
 	}
 }
 

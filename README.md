@@ -20,6 +20,8 @@ contrib/poll-when-keyed.sh &        # or install contrib/loopy-poll.service
 ./loopy fetch layer                 # sources for the corrected people layer (see below)
 ./loopy layer                       # build it: residents + jobs + students by block
 
+./loopy ridership demo              # made-up boardings, to try the ridership reports
+
 ./loopy routes -write               # find frequent routes with loops -> loopy.json
 ./loopy speed -group frequent-loops # observed vs scheduled speed, per pattern
 ./loopy map -group A40 -period pm -out a40-pm.pdf
@@ -55,6 +57,7 @@ Everything goes under `data/` (`-data` to move it). The API key lives outside th
 | access to destinations | `internal/access` | `loopy access`: jobs, schools, hospitals, groceries and universities the average resident reaches in 30/60 min by transit and on foot, today, with a loop cut, and with its bus hours reinvested as frequency; needs `loopy rail fetch` for the other operators' timetables |
 | circuity | `internal/circuity`, `internal/osm/drive.go` | `loopy circuity`: route length over the shortest legal drive between its ends, without highways or restricted roads the route does not use itself |
 | rail plans | `internal/rail` | `loopy rail`: today's network from the rail GTFS, plan services from `rail.json`; resident×job station pairs within a door-to-door time, before and after, and what each plan segment adds |
+| ridership | `internal/ridership`, `internal/tns` | `loopy ridership`: average-weekday boardings and alightings by stop and route, from an Oracle table named in `tnsnames.ora` to a CSV |
 | figures | `internal/render` | tdewolff/canvas to PDF/SVG/PNG; every layer optional |
 
 Everything is projected to UTM 18N (metres) on input; there is no cgo dependency besides
@@ -74,6 +77,26 @@ where to put them. Reading the COG geodatabase needs GDAL's `ogr2ogr`.
 
 Reports: `outputs/diagnostics/summary.md` (phase 3), `outputs/run_report.md` (phases
 4-8), `outputs/qa/QA_REPORT.md` and `outputs/qa/served_before_after.md`.
+
+## Ridership
+
+`loopy loop` and `loopy map` use boardings and alightings by stop when there is a file in
+`data/ridership/`. On a machine that can reach the Oracle database (no Oracle client needed):
+
+```sh
+export TNS_ADMIN=/path/to/dir       # the directory holding tnsnames.ora
+export LOOPY_ORACLE_USER=... LOOPY_ORACLE_PASSWORD=...
+./loopy ridership init              # writes ridership.json (git-ignored)
+./loopy ridership aliases           # names in tnsnames.ora, for tns_alias
+./loopy ridership check             # log in
+./loopy ridership describe SCHEMA.TABLE   # columns, for the query
+./loopy ridership -from 2026-09-01 -to 2026-11-30 pull
+```
+
+Then copy `data/ridership/<date>.csv` into the same place here; the newest is used.
+`loopy -h ridership` says what the query must return. Until there is real data,
+`loopy ridership demo` writes made-up numbers, used only when asked for with
+`-ridership data/ridership/demo.csv` and labelled as demo data wherever they appear.
 
 ## Rail expansion
 
@@ -134,8 +157,9 @@ report (about every 8 s), which bounds how fine speed bins can usefully be.
   unless the corrected layer is built, which splits blocks over 40 acres by OSM building.
 - Transfer value is flagged (Metrorail within 250 m) but not quantified; loop time at a
   station can include a scheduled hold.
-- No stop-level ridership: riders boarding inside the loop are not weighed (`-riders`
-  gives a rough through-rider multiplier).
+- Stop-level ridership counts who gets on and off inside a loop, not who rides through
+  (`-riders` gives a rough through-rider multiplier). The Oracle pull has been tested only
+  without a database; run `loopy ridership check` first.
 - Loop detection is geometric; check each hit on its figure before drawing conclusions.
 - `loopy access` takes timetables at their word: a loop scheduled for less time than buses
   really take saves less there than in `loopy loop`. MARC, VRE, fares and crowding are left out.

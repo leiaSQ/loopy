@@ -11,12 +11,13 @@ import (
 	"github.com/leiaSQ/loopy/internal/geo"
 	"github.com/leiaSQ/loopy/internal/gtfs"
 	"github.com/leiaSQ/loopy/internal/osm"
+	"github.com/leiaSQ/loopy/internal/ridership"
 	"github.com/leiaSQ/loopy/internal/speed"
 	"github.com/leiaSQ/loopy/internal/walkshed"
 )
 
-// Inputs for one loop's report. Runs, Roads and Blocks may be nil; the report then
-// leaves out what needs them.
+// Inputs for one loop's report. Runs, Roads, Blocks and Ridership may be nil; the report
+// then leaves out what needs them.
 type Inputs struct {
 	Feed *gtfs.Feed
 	Loop *config.Loop
@@ -32,6 +33,8 @@ type Inputs struct {
 	Compare  string         // "route" | "system": which other stops count as alternatives
 	Approach float64        // corridor length either side of the loop used for corridor speed, m
 	Day      time.Time
+
+	Ridership *ridership.Data // must cover the loop's route
 }
 
 // Report is everything `loopy loop` prints and `loopy map -loop` draws.
@@ -75,6 +78,8 @@ type Report struct {
 	// station's bus bays). A loop like that exists for the transfer, which no
 	// residents-and-jobs count sees.
 	Rail []RailAccess
+
+	Riders *Riders // nil without ridership data
 }
 
 // RailReach is how close a stop must be to a station entrance to count as serving it:
@@ -145,6 +150,9 @@ func Analyze(in Inputs) (*Report, error) {
 	r.bypass(in, pat)
 	r.railAccess(in)
 	r.times(in)
+	if in.Ridership != nil {
+		r.riders(in.Ridership)
+	}
 	for _, name := range r.Twins {
 		for _, sib := range in.Siblings {
 			if sib.Name != name {

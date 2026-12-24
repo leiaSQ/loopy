@@ -20,6 +20,7 @@ import (
 	"github.com/leiaSQ/loopy/internal/loop"
 	"github.com/leiaSQ/loopy/internal/osm"
 	"github.com/leiaSQ/loopy/internal/render"
+	"github.com/leiaSQ/loopy/internal/ridership"
 	"github.com/leiaSQ/loopy/internal/speed"
 	"github.com/leiaSQ/loopy/internal/walkshed"
 )
@@ -46,6 +47,9 @@ type mapOpts struct {
 	out      string
 	people   string
 	layerCfg string
+
+	ridership string          // -ridership
+	riders    *ridership.Data // set by loadRidership; nil = none
 }
 
 func (o *mapOpts) has(layer string) bool { return slices.Contains(o.layers, layer) }
@@ -86,6 +90,7 @@ func defineFigureFlags(fs *flag.FlagSet, o *mapOpts) {
 	fs.StringVar(&o.compare, "compare", "route", "loop coverage: which stops count as an alternative to the loop's: route (the rest of the same route) | system (every bus stop)")
 	fs.Float64Var(&o.approach, "approach", 800, "loop times: corridor length either side of the loop whose speed prices the bypass, m")
 	fs.StringVar(&o.people, "people", "layer", "residents and jobs from: layer (the corrected layer built by loopy layer, with students; falls back to raw with a warning when it is not built) | raw (2020 Census + LODES as downloaded)")
+	fs.StringVar(&o.ridership, "ridership", "auto", "boardings and alightings by stop: auto (the newest dated file in data/ridership, if any) | off | a CSV file from loopy ridership")
 	fs.StringVar(&o.layerCfg, "layer-config", "layer.json", "with -people layer: the layer config naming which vintage's layer to read")
 }
 
@@ -221,20 +226,12 @@ func drawFigure(ctx context.Context, o *mapOpts, rep *loop.Report) error {
 	}
 	drawRoutes(m, o, feed, pats, profiles, pi)
 
+	riderMax := 0.0 // the busiest stop drawn; 0 = stops not sized by ridership
 	if o.has("stops") {
-		seen := map[string]bool{}
-		for _, p := range pats {
-			for _, s := range p.Stops {
-				if st := feed.Stops[s.StopID]; st != nil && !seen[s.StopID] {
-					seen[s.StopID] = true
-					fill := color.RGBA{0xff, 0xff, 0xff, 0xff}
-					if rep != nil && slices.Contains(rep.LoopStops, s.StopID) {
-						fill = loopShedLine
-					}
-					m.Dot(st.XY, 0.75, fill, color.RGBA{0x22, 0x22, 0x22, 0xff}, 0.25)
-				}
-			}
+		if _, err := loadRidership(o, feed, o.routes); err != nil {
+			return err
 		}
+		riderMax = drawStops(m, o, feed, pats, rep)
 	}
 	if o.has("rail") {
 		if stations, err := gtfs.LoadStations(gtfs.RailPath(o.cm.data)); err == nil {
@@ -274,9 +271,20 @@ func drawFigure(ctx context.Context, o *mapOpts, rep *loop.Report) error {
 		}
 	}
 	m.Finish(title, sub)
+	if riderMax > 0 && o.riders.Demo {
+		m.Stamp(ridership.DemoNotice)
+	}
 	// Legends.
 	if profiles != nil {
 		m.RampLegend("Bus speed ("+o.period+")", render.SpeedRamp, 0, 40, []float64{0, 10, 20, 30, 40}, "km/h")
+	}
+	if riderMax > 0 {
+		var keys []render.SizeKey
+		for _, v := range riderTicks(riderMax) {
+			keys = append(keys, render.SizeKey{R: riderRadius(v, riderMax), Label: kfmt(v), Fill: color.White})
+		}
+		keys = append(keys, render.SizeKey{R: noRidersR, Label: "no figure", Fill: noRidersFill})
+		m.SizeLegend("Ons + offs per stop, average weekday", keys, "Ridership: "+o.riders.Source, profiles != nil)
 	}
 	if o.has("blocks") && blocks != nil {
 		items := []render.Swatch{}

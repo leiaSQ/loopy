@@ -300,6 +300,56 @@ func (m *Map) RampLegend(title string, cm Colormap, lo, hi float64, ticks []floa
 	m.legendX += w + 22
 }
 
+// SizeKey is one circle of a SizeLegend, R mm in radius.
+type SizeKey struct {
+	R     float64
+	Label string
+	Fill  color.Color
+}
+
+// SizeLegend draws a row of labelled circles with a line of small print (the source)
+// below. under puts it in the space beneath a RampLegend already drawn at the left of
+// the band.
+func (m *Map) SizeLegend(title string, keys []SizeKey, note string, under bool) {
+	x, y := m.legendX, band-15
+	if under {
+		x, y = margin, band-29
+	}
+	t := canvas.NewTextLine(m.bold.Face(7, color.Black), title, canvas.Left)
+	m.ctx.DrawText(x, y, t)
+	face := m.fonts.Face(6.5, color.Black)
+	cx := x
+	for _, k := range keys {
+		r := k.R
+		m.ctx.SetFillColor(k.Fill)
+		m.ctx.SetStrokeColor(color.RGBA{0x22, 0x22, 0x22, 0xff})
+		m.ctx.SetStrokeWidth(0.25)
+		m.ctx.DrawPath(cx+r, y-4.6, canvas.Circle(r))
+		m.ctx.SetStrokeColor(canvas.Transparent)
+		l := canvas.NewTextLine(face, k.Label, canvas.Left)
+		m.ctx.DrawText(cx+2*r+1, y-5.4, l)
+		cx += 2*r + 1 + l.Bounds().W() + 4
+	}
+	n := canvas.NewTextLine(m.fonts.Face(5.5, color.RGBA{0x66, 0x66, 0x66, 0xff}), note, canvas.Left)
+	m.ctx.DrawText(x, y-10.4, n)
+	if !under {
+		m.legendX = max(cx, x+t.Bounds().W(), x+n.Bounds().W()) + 8
+	}
+}
+
+// Stamp writes a warning across the top left of the map frame, for figures that must not
+// be mistaken for real results. Call it after Finish.
+func (m *Map) Stamp(text string) {
+	t := canvas.NewTextLine(m.bold.Face(16, color.RGBA{0xc0, 0x10, 0x10, 0xff}), text, canvas.Left)
+	x, y := margin+4, band+margin+m.H-10
+	m.ctx.SetFillColor(color.White)
+	m.ctx.SetStrokeColor(color.RGBA{0xc0, 0x10, 0x10, 0xff})
+	m.ctx.SetStrokeWidth(0.6)
+	m.ctx.DrawPath(x-2, y-2.4, canvas.Rectangle(t.Bounds().W()+4, 8.4))
+	m.ctx.SetStrokeColor(canvas.Transparent)
+	m.ctx.DrawText(x, y, t)
+}
+
 // Swatch is one entry of a categorical legend.
 type Swatch struct {
 	Label  string

@@ -7,6 +7,7 @@ require (
 	github.com/jonas-p/go-shp v0.1.1
 	github.com/klauspost/compress v1.20.1
 	github.com/paulmach/osm v0.9.0
+	github.com/sijms/go-ora/v2 v2.9.0
 	github.com/tdewolff/canvas v0.0.0-20260923214215-09804640d00c
 	golang.org/x/image v0.46.0
 	google.golang.org/protobuf v1.36.12
