@@ -57,9 +57,9 @@ func (r *Result) nearest(i int, stops []int32) float64 {
 	return best
 }
 
-// Mean is the destinations of a kind the group's average resident reaches within
-// budget b, averaged over the windows given (all weigh the same).
-func (r *Result) Mean(s int, g Group, windows []int, kind, b int) float64 {
+// Mean is the destinations of a kind the group's average resident reaches,
+// averaged over the windows given (all weigh the same).
+func (r *Result) Mean(s int, g Group, windows []int, kind int) float64 {
 	if g.Pop == 0 {
 		return 0
 	}
@@ -67,7 +67,7 @@ func (r *Result) Mean(s int, g Group, windows []int, kind, b int) float64 {
 	for _, w := range windows {
 		n := r.N[s][w]
 		for _, i := range g.In {
-			sum += r.Origins[i].Pop * float64(n[i][kind][b])
+			sum += r.Origins[i].Pop * float64(n[i][kind])
 		}
 	}
 	return sum / g.Pop / float64(len(windows))
@@ -75,12 +75,12 @@ func (r *Result) Mean(s int, g Group, windows []int, kind, b int) float64 {
 
 // Shift counts the group's residents whose reach changes by at least share (0.01 = 1%)
 // against the base, averaged over the windows.
-func (r *Result) Shift(s int, g Group, windows []int, kind, b int, share float64) (lose, gain float64) {
+func (r *Result) Shift(s int, g Group, windows []int, kind int, share float64) (lose, gain float64) {
 	for _, i := range g.In {
 		var was, is float64
 		for _, w := range windows {
-			was += float64(r.N[0][w][i][kind][b])
-			is += float64(r.N[s][w][i][kind][b])
+			was += float64(r.N[0][w][i][kind])
+			is += float64(r.N[s][w][i][kind])
 		}
 		switch d := is - was; {
 		case d == 0:

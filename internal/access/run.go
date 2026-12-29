@@ -15,20 +15,20 @@ import (
 
 // Params are the rules of the trip.
 type Params struct {
-	WalkSpeed     float64   // m/s
-	MaxWalk       float64   // m, longest walk to, between or from stops; walking all the way is limited only by the time budget
-	StopChange    float64   // s to change buses at one stop, and on top of the walk between two
-	StationExtra  float64   // s between a station's entrance and its platform
-	StationChange float64   // s to change trains
-	Step          float64   // s between sampled departures
-	Budgets       []float64 // s; ascending
+	WalkSpeed     float64 // m/s
+	MaxWalk       float64 // m, longest walk to, between or from stops; walking all the way is limited only by the time budget
+	StopChange    float64 // s to change buses at one stop, and on top of the walk between two
+	StationExtra  float64 // s between a station's entrance and its platform
+	StationChange float64 // s to change trains
+	Step          float64 // s between sampled departures
+	Budget        float64 // s, door to door
 }
 
 // DefaultParams: the walk speed makes the loop report's 400 m the usual five minutes,
 // and departures seven minutes apart fall on every phase of the usual headways.
 var DefaultParams = Params{
 	WalkSpeed: 400.0 / 300, MaxWalk: 800, StopChange: 60, StationExtra: 90, StationChange: 120,
-	Step: 7 * 60, Budgets: []float64{30 * 60, 60 * 60},
+	Step: 7 * 60, Budget: 60 * 60,
 }
 
 // Window is a stretch of departure times on one day.
@@ -76,8 +76,8 @@ type Scenario struct {
 	Routes []string // the routes it changes
 }
 
-// Counts is destinations reached per [kind][budget], averaged over departures.
-type Counts [NKinds][2]float32
+// Counts is destinations of each kind reached within the budget, averaged over departures.
+type Counts [NKinds]float32
 
 // Result holds every origin's counts in every window and scenario.
 type Result struct {
@@ -92,6 +92,7 @@ type Result struct {
 	NearStops [][]StopWalk
 	OffStreet []bool // origins too far from any street in the network; all their counts are 0
 	Unplaced  int    // destinations likewise
+	Places    []Dest // what the origins are, in a Served result
 	Reused    float64
 }
 
@@ -117,13 +118,10 @@ type engine struct {
 }
 
 // Run measures every scenario. scenarios[0] is the base the others are compared with:
-// a place that cannot reach a changed route within the longest budget is not computed
+// a place that cannot reach a changed route within the budget is not computed
 // again, because nothing it can do has changed.
 func Run(ctx context.Context, net *Network, g *walkshed.Graph, origins []Origin, dests []Dest, windows []Window, scenarios []Scenario, p Params, logf func(string, ...any)) (*Result, error) {
-	if len(p.Budgets) != 2 || p.Budgets[0] > p.Budgets[1] {
-		return nil, fmt.Errorf("access: want two budgets, shortest first")
-	}
-	e := &engine{p: p, net: net, dests: dests, w: newWalker(g), horizon: int32(p.Budgets[1])}
+	e := &engine{p: p, net: net, dests: dests, w: newWalker(g), horizon: int32(p.Budget)}
 	res := &Result{Origins: origins, Windows: windows, Scenarios: scenarios, Params: p,
 		NearStops: make([][]StopWalk, len(origins)), OffStreet: make([]bool, len(origins))}
 	for i, s := range net.Stops {
@@ -140,7 +138,7 @@ func Run(ctx context.Context, net *Network, g *walkshed.Graph, origins []Origin,
 	if err := e.links(ctx); err != nil {
 		return nil, err
 	}
-	logf("access: %d stops, %d destinations, %d places people live", len(net.Stops), len(dests), len(origins))
+	logf("access: %d stops, %d destinations, %d places to start from", len(net.Stops), len(dests), len(origins))
 
 	pl, err := e.plan(windows, scenarios)
 	if err != nil {
@@ -563,7 +561,7 @@ func (q *query) run(o origin, cs []conn, win Window, pl *plan, w int) (out Count
 		}
 	}
 
-	var sum [NKinds][2]float64
+	var sum [NKinds]float64
 	n, step := q.departures(win)
 	for k := n - 1; k >= 0; k-- {
 		t := win.From + k*step
@@ -630,10 +628,8 @@ func (q *query) run(o origin, cs []conn, win Window, pl *plan, w int) (out Count
 		q.better = q.better[:0]
 
 		count := func(d, took int32) {
-			for b, max := range e.p.Budgets {
-				if float64(took) <= max {
-					sum[e.dests[d].Kind][b] += e.dests[d].N
-				}
+			if took <= e.horizon {
+				sum[e.dests[d].Kind] += e.dests[d].N
 			}
 		}
 		for _, d := range o.walked {
@@ -660,9 +656,7 @@ func (q *query) run(o origin, cs []conn, win Window, pl *plan, w int) (out Count
 		q.walk[d.dest] = never
 	}
 	for k := range sum {
-		for b := range sum[k] {
-			out[k][b] = float32(sum[k][b] / float64(n))
-		}
+		out[k] = float32(sum[k] / float64(n))
 	}
 	return out, differs
 }

@@ -47,15 +47,15 @@ func accessCmd() *command {
 	fs.StringVar(&o.dates, "dates", "2026-10-14,2026-10-24,2026-10-25", "service days to measure: a weekday, a Saturday and a Sunday, YYYY-MM-DD, comma-separated")
 	fs.Float64Var(&o.maxWalk, "max-walk", 800, "longest walk to a stop, between stops or from a stop, m; walking the whole way is limited only by the time budget")
 	fs.StringVar(&o.days, "days", "all", "archived days of RT data the loops' time costs come from: all | last:N | YYYY-MM-DD[,..] | FROM..TO")
-	fs.Float64Var(&o.walk, "walk", 400, "what counts as living near a stop when residents are grouped, m")
+	fs.Float64Var(&o.walk, "walk", 400, "what counts as near a stop when residents and places are grouped, m")
 	fs.Float64Var(&o.approach, "approach", 800, "corridor length either side of the loop whose speed prices the bypass, m")
 	fs.StringVar(&o.people, "people", "layer", "residents and jobs from: layer | raw (as in loopy loop)")
 	fs.StringVar(&o.layerCfg, "layer-config", "layer.json", "the layer config; also says where the school and college lists are")
 	fs.StringVar(&o.railCfg, "rail-config", "rail.json", "names the other bus operators' feeds (loopy rail fetch)")
-	fs.IntVar(&o.sample, "sample", 1, "measure only every Nth square kilometre, for a quick look; averages are then of those places alone")
-	fs.StringVar(&o.csv, "csv", "", "write every average (scenario, group, window, destination, budget) to this file")
+	fs.IntVar(&o.sample, "sample", 1, "measure only every Nth square kilometre, for a quick look; averages are then of those places alone (counts of residents who can reach a place always use every home)")
+	fs.StringVar(&o.csv, "csv", "", "write every average (which way round, scenario, group, window, destination) to this file")
 	fs.BoolVar(&o.total, "total", true, "with several loops, also measure cutting all of them at once")
-	fs.BoolVar(&o.near, "near", false, "measure only the people near no stop of the route but the loop's: each loop cut, cut and reinvested, and the -check shifts beside them, in minutes instead of an hour; -tex then writes that one table")
+	fs.BoolVar(&o.near, "near", false, "measure only the people, and the places they go, near no stop of the route but the loop's: each loop cut, cut and reinvested, and the -check shifts beside them, in minutes instead of an hour; -tex then writes those two tables")
 	fs.BoolVar(&o.check, "check", false, "instead of cutting loops, run each one's whole route 4 minutes earlier, then later: how much that moves the averages is chance connections, and smaller changes from a cut mean nothing")
 	fs.StringVar(&o.tex, "tex", "", "write the summary tables as LaTeX (needs booktabs) to this file")
 	return &command{name: "access", fs: fs, run: func(ctx context.Context, args []string) error {
@@ -137,6 +137,7 @@ func runAccess(ctx context.Context, o *accessOpts, args []string) error {
 		return errors.New("access needs the Census layers (loopy fetch census)")
 	}
 	origins, dests := access.People(blocks, 150)
+	everyone := slices.Clone(origins) // -sample thins only the places residents are measured from
 	if o.sample > 1 {
 		origins = slices.DeleteFunc(origins, func(x access.Origin) bool {
 			return (int(x.Pt.X/1000)*7+int(x.Pt.Y/1000)*13)%o.sample != 0
@@ -145,22 +146,34 @@ func runAccess(ctx context.Context, o *accessOpts, args []string) error {
 	if o.near && (o.check || o.csv != "" || o.sample > 1) {
 		return errors.New("-near includes -check and does not go with -csv or -sample")
 	}
-	byStops := func(loops []cutLoop) []access.Origin {
+	// by reports whether a point can be within the walk of a loop's stops, or of any
+	// stop of its route: the crow's distance is never more than the walk.
+	by := func(loops []cutLoop, whole bool) func(geo.XY) bool {
 		var stops []geo.XY
 		for _, l := range loops {
-			for _, s := range l.stops {
+			ids := l.stops
+			if whole {
+				ids = slices.Concat(l.stops, l.rest)
+			}
+			for _, s := range ids {
 				stops = append(stops, net.Stops[s].Pts...)
 			}
 		}
-		return slices.DeleteFunc(slices.Clone(origins), func(x access.Origin) bool {
-			return !slices.ContainsFunc(stops, func(s geo.XY) bool { return math.Hypot(s.X-x.Pt.X, s.Y-x.Pt.Y) <= o.walk })
-		})
+		return func(x geo.XY) bool {
+			return slices.ContainsFunc(stops, func(s geo.XY) bool { return math.Hypot(s.X-x.X, s.Y-x.Y) <= o.walk })
+		}
 	}
 	places, err := accessPlaces(ctx, o)
 	if err != nil {
 		return err
 	}
 	dests = append(dests, places...)
+	walk := walkshed.Build(streets)
+	served := func(near func(geo.XY) bool, scen []access.Scenario) (*access.Result, error) {
+		at := slices.DeleteFunc(slices.Clone(dests), func(d access.Dest) bool { return !near(d.Pt) })
+		log.Printf("access: the other way round, from every home to the %d places by the stops", len(at))
+		return access.Served(ctx, net, walk, everyone, at, accessWindows(dates), scen, p, log.Printf)
+	}
 
 	// Scenarios: today, each loop cut, each cut with its hours run as frequency, and all.
 	today := access.Scenario{Name: "today"}
@@ -205,7 +218,6 @@ func runAccess(ctx context.Context, o *accessOpts, args []string) error {
 			add(l.label, []cutLoop{l})
 		}
 	}
-	walk := walkshed.Build(streets)
 	if o.near {
 		var rows []onlyRow
 		for ls := range slices.Chunk(loops, nearBatch) { // a run holds at most 64 scenarios
@@ -214,11 +226,17 @@ func runAccess(ctx context.Context, o *accessOpts, args []string) error {
 				add(l.label, []cutLoop{l})
 			}
 			shifts(ls)
-			res, err := access.Run(ctx, net, walk, byStops(ls), dests, accessWindows(dates), scen, p, log.Printf)
+			near := by(ls, false)
+			homes := slices.DeleteFunc(slices.Clone(origins), func(x access.Origin) bool { return !near(x.Pt) })
+			res, err := access.Run(ctx, net, walk, homes, dests, accessWindows(dates), scen, p, log.Printf)
 			if err != nil {
 				return err
 			}
-			rows = append(rows, onlyRows(o, res, ls)...)
+			back, err := served(near, scen)
+			if err != nil {
+				return err
+			}
+			rows = append(rows, onlyRows(o, res, back, ls)...)
 		}
 		printOnly(os.Stdout, o, rows)
 		if o.tex == "" {
@@ -238,19 +256,23 @@ func runAccess(ctx context.Context, o *accessOpts, args []string) error {
 		return err
 	}
 	log.Printf("access: %.0f%% of scenario runs could not differ from today and were reused; %d destinations are off the street network", 100*res.Reused, res.Unplaced)
+	back, err := served(by(loops, true), scen)
+	if err != nil {
+		return err
+	}
 	if o.check {
-		printCheck(os.Stdout, o, res, loops)
+		printCheck(os.Stdout, o, res, back, loops)
 		return nil
 	}
-	printAccess(os.Stdout, o, res, loops)
+	printAccess(os.Stdout, o, res, back, loops)
 	if o.tex != "" {
-		if err := os.WriteFile(o.tex, []byte(accessTeX(o, res, loops)), 0o644); err != nil {
+		if err := os.WriteFile(o.tex, []byte(accessTeX(o, res, back, loops)), 0o644); err != nil {
 			return err
 		}
 		log.Printf("wrote %s", o.tex)
 	}
 	if o.csv != "" {
-		return writeAccessCSV(o.csv, o, res, loops)
+		return writeAccessCSV(o.csv, o, res, back, loops)
 	}
 	return nil
 }
@@ -435,34 +457,39 @@ func (l *cutLoop) groups(o *accessOpts, r *access.Result) []access.Group {
 	}
 }
 
+// allNear is everything within the walk of any stop of any of the loops' routes.
+func allNear(o *accessOpts, r *access.Result, loops []cutLoop) access.Group {
+	var stops []int32
+	for _, l := range loops {
+		stops = slices.Concat(stops, l.stops, l.rest)
+	}
+	return r.Near(fmt.Sprintf("Within %.0f m of any of the routes' stops", o.walk), stops, o.walk)
+}
+
 // printCheck gives, per route, the change from running it 4 minutes earlier and later.
-func printCheck(w io.Writer, o *accessOpts, r *access.Result, loops []cutLoop) {
+func printCheck(w io.Writer, o *accessOpts, r, back *access.Result, loops []cutLoop) {
 	wk := r.WindowsWhere(access.Window.Weekday)
 	region := r.Groups()[0]
-	fmt.Fprintln(w, "Chance connections: change in jobs reached with the route's timetable 4 min earlier / 4 min later, no loop cut (weekday average)")
+	fmt.Fprintln(w, "Chance connections: change with the route's timetable 4 min earlier / 4 min later, no loop cut (within 60 minutes, weekday average)")
+	fmt.Fprintln(w, "jobs reached: by the average resident; residents in reach: of the average job near the route")
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', tabwriter.AlignRight)
-	fmt.Fprintln(tw, "route\tregion 30\tregion 60\tnear route 30\tnear route 60\tresidents losing 1%+\tgaining 1%+\t")
+	fmt.Fprintln(tw, "route\tjobs reached, region\tnear route\tresidents losing 1%+\tgaining 1%+\tresidents in reach\t")
 	for i, l := range loops {
 		near := l.groups(o, r)[1]
+		jobs := back.OfKind(l.groups(o, back)[1], access.Jobs)
 		early, late := scenOf(i)
-		row := []string{l.route}
-		for b := range 2 {
-			was := r.Mean(0, region, wk, 0, b)
-			row = append(row, signed(r.Mean(early, region, wk, 0, b)-was, 0)+" / "+signed(r.Mean(late, region, wk, 0, b)-was, 0))
-		}
-		for b := range 2 {
-			was := r.Mean(0, near, wk, 0, b)
-			row = append(row, pct(was, r.Mean(early, near, wk, 0, b))+" / "+pct(was, r.Mean(late, near, wk, 0, b)))
-		}
-		l1, g1 := r.Shift(early, region, wk, access.Jobs, 1, 0.01)
-		l2, g2 := r.Shift(late, region, wk, access.Jobs, 1, 0.01)
-		row = append(row, fmt.Sprintf("%.0f / %.0f", l1, l2), fmt.Sprintf("%.0f / %.0f", g1, g2))
-		fmt.Fprintln(tw, strings.Join(row, "\t")+"\t")
+		was, nearWas, jobWas := r.Mean(0, region, wk, access.Jobs), r.Mean(0, near, wk, access.Jobs), back.Mean(0, jobs, wk, access.Residents)
+		l1, g1 := r.Shift(early, region, wk, access.Jobs, 0.01)
+		l2, g2 := r.Shift(late, region, wk, access.Jobs, 0.01)
+		fmt.Fprintf(tw, "%s\t%s / %s\t%s / %s\t%.0f / %.0f\t%.0f / %.0f\t%s / %s\t\n", l.route,
+			signed(r.Mean(early, region, wk, access.Jobs)-was, access.Jobs), signed(r.Mean(late, region, wk, access.Jobs)-was, access.Jobs),
+			pct(nearWas, r.Mean(early, near, wk, access.Jobs)), pct(nearWas, r.Mean(late, near, wk, access.Jobs)), l1, l2, g1, g2,
+			pct(jobWas, back.Mean(early, jobs, wk, access.Residents)), pct(jobWas, back.Mean(late, jobs, wk, access.Residents)))
 	}
 	tw.Flush()
 }
 
-func printAccess(w io.Writer, o *accessOpts, r *access.Result, loops []cutLoop) {
+func printAccess(w io.Writer, o *accessOpts, r, back *access.Result, loops []cutLoop) {
 	wk := r.WindowsWhere(access.Window.Weekday)
 	groups := r.Groups()
 	region := groups[0]
@@ -472,79 +499,87 @@ func printAccess(w io.Writer, o *accessOpts, r *access.Result, loops []cutLoop) 
 			off += r.Origins[i].Pop
 		}
 	}
-	fmt.Fprintf(w, "Access to Destinations: what the average resident reaches by transit and on foot\n")
+	fmt.Fprintf(w, "Access to Destinations: what the average resident reaches within 60 minutes by transit and on foot\n")
 	fmt.Fprintf(w, "%.0f residents (%.0f more live off the edge of the street network and are left out)\n\n", region.Pop, off)
 
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', tabwriter.AlignRight)
-	head := func(first string) {
+	row := func(first string, g access.Group, windows []int) {
 		fmt.Fprintf(tw, "%s\t", first)
-		for _, k := range access.Kinds {
-			fmt.Fprintf(tw, "%s 30\t60\t", k)
+		for k := range access.Kinds {
+			fmt.Fprintf(tw, "%s\t", amount(r.Mean(0, g, windows, k), k))
 		}
 		fmt.Fprintln(tw)
 	}
-	head("today, weekday average")
+	fmt.Fprintf(tw, "today, weekday average\t%s\t\n", strings.Join(access.Kinds, "\t"))
 	for _, g := range groups {
-		fmt.Fprintf(tw, "%s\t", g.Name)
-		for k := range access.Kinds {
-			for b := range 2 {
-				fmt.Fprintf(tw, "%s\t", amount(r.Mean(0, g, wk, k, b), k))
-			}
-		}
-		fmt.Fprintln(tw)
+		row(g.Name, g, wk)
 	}
-	head("today, region")
+	fmt.Fprintf(tw, "today, region\t%s\t\n", strings.Join(access.Kinds, "\t"))
 	for i, win := range r.Windows {
-		fmt.Fprintf(tw, "%s\t", win.Name)
-		for k := range access.Kinds {
-			for b := range 2 {
-				fmt.Fprintf(tw, "%s\t", amount(r.Mean(0, region, []int{i}, k, b), k))
-			}
-		}
-		fmt.Fprintln(tw)
+		row(win.Name, region, []int{i})
 	}
 	tw.Flush()
 
-	section := func(label string, idx int, gs []access.Group) {
+	section := func(label string, idx int, gs, at []access.Group) {
 		cut, more := scenOf(idx)
+		scens := []struct {
+			how string
+			i   int
+		}{{"cut", cut}, {"cut + reinvested", more}}
 		fmt.Fprintf(w, "\n== %s\n", label)
 		for _, g := range gs {
 			fmt.Fprintf(w, "\n   %s: %.0f residents, weekday average\n", g.Name, g.Pop)
 			tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', tabwriter.AlignRight)
-			fmt.Fprintln(tw, "   destination\tminutes\ttoday\tcut\tchange\t%\tcut + reinvested\tchange\t%\t")
+			fmt.Fprintln(tw, "   destination\ttoday\tcut\tchange\t%\tcut + reinvested\tchange\t%\t")
 			for k, name := range access.Kinds {
-				for b, sec := range r.Params.Budgets {
-					was, is, re := r.Mean(0, g, wk, k, b), r.Mean(cut, g, wk, k, b), r.Mean(more, g, wk, k, b)
-					fmt.Fprintf(tw, "   %s\t%.0f\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t\n", name, sec/60, amount(was, k),
-						amount(is, k), signed(is-was, k), pct(was, is), amount(re, k), signed(re-was, k), pct(was, re))
-				}
+				was, is, re := r.Mean(0, g, wk, k), r.Mean(cut, g, wk, k), r.Mean(more, g, wk, k)
+				fmt.Fprintf(tw, "   %s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t\n", name, amount(was, k),
+					amount(is, k), signed(is-was, k), pct(was, is), amount(re, k), signed(re-was, k), pct(was, re))
 			}
 			tw.Flush()
-			for _, s := range []struct {
-				how string
-				i   int
-			}{{"cut", cut}, {"cut + reinvested", more}} {
-				lose, gain := r.Shift(s.i, g, wk, access.Jobs, 1, 0.01)
-				fmt.Fprintf(w, "   %s: jobs within 60 min fall by 1%% or more for %.0f residents, rise by 1%% or more for %.0f\n", s.how, lose, gain)
+			for _, s := range scens {
+				lose, gain := r.Shift(s.i, g, wk, access.Jobs, 0.01)
+				fmt.Fprintf(w, "   %s: jobs in reach fall by 1%% or more for %.0f residents, rise by 1%% or more for %.0f\n", s.how, lose, gain)
 			}
 		}
-		fmt.Fprintf(w, "\n   region, jobs by time of day (30 min: today, cut, cut + reinvested; 60 min: same)\n")
+		for _, g := range at {
+			fmt.Fprintf(w, "\n   The other way round, places %s%s: residents who can get to the average one, weekday average\n", strings.ToLower(g.Name[:1]), g.Name[1:])
+			if g.Pop == 0 {
+				fmt.Fprintln(w, "   none")
+				continue
+			}
+			tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', tabwriter.AlignRight)
+			fmt.Fprintln(tw, "   place\tnumber\ttoday\tcut\tchange\t%\tcut + reinvested\tchange\t%\t")
+			for k, name := range access.Kinds {
+				kg := back.OfKind(g, k)
+				if kg.Pop == 0 {
+					continue
+				}
+				was, is, re := back.Mean(0, kg, wk, access.Residents), back.Mean(cut, kg, wk, access.Residents), back.Mean(more, kg, wk, access.Residents)
+				fmt.Fprintf(tw, "   %s\t%.0f\t%.0f\t%.0f\t%+.1f\t%s\t%.0f\t%+.1f\t%s\t\n", name, kg.Pop, was, is, is-was, pct(was, is), re, re-was, pct(was, re))
+			}
+			tw.Flush()
+			if jobs := back.OfKind(g, access.Jobs); jobs.Pop > 0 {
+				for _, s := range scens {
+					lose, gain := back.Shift(s.i, jobs, wk, access.Residents, 0.01)
+					fmt.Fprintf(w, "   %s: residents in reach fall by 1%% or more for %.0f jobs, rise by 1%% or more for %.0f\n", s.how, lose, gain)
+				}
+			}
+		}
+		fmt.Fprintf(w, "\n   region, jobs by time of day: today, cut, cut + reinvested\n")
 		tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', tabwriter.AlignRight)
 		for i, win := range r.Windows {
-			fmt.Fprintf(tw, "   %s\t", win.Name)
-			for b := range 2 {
-				was := r.Mean(0, region, []int{i}, access.Jobs, b)
-				fmt.Fprintf(tw, "%s\t%s\t%s\t", amount(was, 0), signed(r.Mean(cut, region, []int{i}, 0, b)-was, 0), signed(r.Mean(more, region, []int{i}, 0, b)-was, 0))
-			}
-			fmt.Fprintln(tw)
+			was := r.Mean(0, region, []int{i}, access.Jobs)
+			fmt.Fprintf(tw, "   %s\t%s\t%s\t%s\t\n", win.Name, amount(was, access.Jobs), signed(r.Mean(cut, region, []int{i}, access.Jobs)-was, access.Jobs),
+				signed(r.Mean(more, region, []int{i}, access.Jobs)-was, access.Jobs))
 		}
 		tw.Flush()
 	}
 	for i := range loops {
-		section(loops[i].label, i, append([]access.Group{region}, loops[i].groups(o, r)...))
+		section(loops[i].label, i, append([]access.Group{region}, loops[i].groups(o, r)...), loops[i].groups(o, back))
 	}
 	if o.total {
-		section("All of them", len(loops), groups)
+		section("All of them", len(loops), groups, []access.Group{allNear(o, back, loops)})
 	}
 }
 
@@ -570,24 +605,40 @@ func pct(was, is float64) string {
 	return fmt.Sprintf("%+.3f%%", 100*(is-was)/was)
 }
 
-func writeAccessCSV(path string, o *accessOpts, r *access.Result, loops []cutLoop) error {
+// writeAccessCSV has a row per average. measure says which way round it is: "places a
+// resident reaches", averaged over size residents, or "residents who reach a place",
+// averaged over size jobs, schools, ... of the destination kind.
+func writeAccessCSV(path string, o *accessOpts, r, back *access.Result, loops []cutLoop) error {
 	f, err := os.Create(path)
 	if err != nil {
 		return err
 	}
 	defer f.Close()
 	w := csv.NewWriter(f)
-	_ = w.Write([]string{"loop", "scenario", "group", "residents", "window", "destination", "minutes", "today", "reached", "change"})
-	rows := func(label string, idx int, gs []access.Group) {
+	_ = w.Write([]string{"measure", "loop", "scenario", "group", "size", "window", "destination", "minutes", "today", "reached", "change"})
+	rows := func(label string, idx int, gs, at []access.Group) {
 		cut, more := scenOf(idx)
-		for si, name := range map[int]string{cut: "cut", more: "cut and reinvested"} {
+		for _, s := range []struct {
+			i    int
+			name string
+		}{{cut, "cut"}, {more, "cut and reinvested"}} {
+			row := func(measure string, r *access.Result, g access.Group, wi, k, count int) {
+				was, is := r.Mean(0, g, []int{wi}, count), r.Mean(s.i, g, []int{wi}, count)
+				_ = w.Write([]string{measure, label, s.name, g.Name, fmt.Sprintf("%.0f", g.Pop), r.Windows[wi].Name, access.Kinds[k], fmt.Sprintf("%.0f", r.Params.Budget/60),
+					fmt.Sprintf("%.6g", was), fmt.Sprintf("%.6g", is), fmt.Sprintf("%.6g", is-was)})
+			}
 			for _, g := range gs {
-				for wi, win := range r.Windows {
-					for k, kind := range access.Kinds {
-						for b, sec := range r.Params.Budgets {
-							was, is := r.Mean(0, g, []int{wi}, k, b), r.Mean(si, g, []int{wi}, k, b)
-							_ = w.Write([]string{label, name, g.Name, fmt.Sprintf("%.0f", g.Pop), win.Name, kind, fmt.Sprintf("%.0f", sec/60),
-								fmt.Sprintf("%.6g", was), fmt.Sprintf("%.6g", is), fmt.Sprintf("%.6g", is-was)})
+				for wi := range r.Windows {
+					for k := range access.Kinds {
+						row("places a resident reaches", r, g, wi, k, k)
+					}
+				}
+			}
+			for _, g := range at {
+				for k := range access.Kinds {
+					if kg := back.OfKind(g, k); kg.Pop > 0 {
+						for wi := range back.Windows {
+							row("residents who reach a place", back, kg, wi, k, access.Residents)
 						}
 					}
 				}
@@ -596,10 +647,10 @@ func writeAccessCSV(path string, o *accessOpts, r *access.Result, loops []cutLoo
 	}
 	groups := r.Groups()
 	for i := range loops {
-		rows(loops[i].label, i, slices.Concat(groups, loops[i].groups(o, r)))
+		rows(loops[i].label, i, slices.Concat(groups, loops[i].groups(o, r)), loops[i].groups(o, back))
 	}
 	if o.total {
-		rows("All of them", len(loops), groups)
+		rows("All of them", len(loops), groups, []access.Group{allNear(o, back, loops)})
 	}
 	w.Flush()
 	if err := w.Error(); err != nil {
@@ -611,9 +662,10 @@ func writeAccessCSV(path string, o *accessOpts, r *access.Result, loops []cutLoo
 
 var texEscape = strings.NewReplacer(`&`, `\&`, `#`, `\#`, `%`, `\%`, `_`, `\_`)
 
-// accessTeX is three tables: today's access by jurisdiction, what each loop's removal
-// does to jobs reached, and what it does to every destination near the route.
-func accessTeX(o *accessOpts, r *access.Result, loops []cutLoop) string {
+// accessTeX is four tables: today's access by jurisdiction, what each loop's removal
+// does to jobs reached, what it does to every destination near the route, and what it
+// does to who can reach the places near the route.
+func accessTeX(o *accessOpts, r, back *access.Result, loops []cutLoop) string {
 	var b strings.Builder
 	wk := r.WindowsWhere(access.Window.Weekday)
 	groups := r.Groups()
@@ -623,20 +675,17 @@ func accessTeX(o *accessOpts, r *access.Result, loops []cutLoop) string {
 	p("%% Generated by loopy access; do not edit by hand.")
 
 	p(`\begin{table}[H]\centering\small`)
-	p(`\caption{Destinations the average resident reaches today within 30 and 60 minutes, by transit and on foot (weekday average).}`)
-	p(`\begin{tabular}{l*{5}{rr}}\toprule`)
-	p(` & \multicolumn{2}{c}{%s} \\`, strings.Join(kinds, `} & \multicolumn{2}{c}{`))
-	p(` & %s \\ \midrule`, strings.TrimSuffix(strings.Repeat("30 & 60 & ", 5), " & "))
+	p(`\caption{Destinations the average resident reaches today within 60 minutes, by transit and on foot (weekday average).}`)
+	p(`\begin{tabular}{l*{5}{r}}\toprule`)
+	p(` & %s \\ \midrule`, strings.Join(kinds, " & "))
 	for i, g := range groups {
 		row := []string{g.Name}
 		for k := range kinds {
-			for t := range 2 {
-				v := r.Mean(0, g, wk, k, t)
-				if k == access.Jobs {
-					row = append(row, thousands(v))
-				} else {
-					row = append(row, fmt.Sprintf("%.1f", v))
-				}
+			v := r.Mean(0, g, wk, k)
+			if k == access.Jobs {
+				row = append(row, thousands(v))
+			} else {
+				row = append(row, fmt.Sprintf("%.1f", v))
 			}
 		}
 		end := ""
@@ -650,18 +699,16 @@ func accessTeX(o *accessOpts, r *access.Result, loops []cutLoop) string {
 
 	// One row per loop and one for all of them.
 	type line struct {
-		label string
-		idx   int
-		near  access.Group
+		label    string
+		idx      int
+		near, at access.Group // residents and places near the route
 	}
 	var lines []line
-	var stops []int32
 	for i := range loops {
-		lines = append(lines, line{texEscape.Replace(loops[i].label), i, loops[i].groups(o, r)[1]})
-		stops = slices.Concat(stops, loops[i].stops, loops[i].rest)
+		lines = append(lines, line{texEscape.Replace(loops[i].label), i, loops[i].groups(o, r)[1], loops[i].groups(o, back)[1]})
 	}
 	if o.total {
-		lines = append(lines, line{"All of the above", len(loops), r.Near("", stops, o.walk)})
+		lines = append(lines, line{"All of the above", len(loops), allNear(o, r, loops), allNear(o, back, loops)})
 	}
 	rule := func(i int) string {
 		if o.total && i == len(loops)-1 {
@@ -669,48 +716,54 @@ func accessTeX(o *accessOpts, r *access.Result, loops []cutLoop) string {
 		}
 		return ""
 	}
+	const luck = `Small changes may be luck with connections: moving a route's whole timetable by four minutes, with nothing cut, can shift the near-route figures by a few per cent, and by more on infrequent routes.`
 
 	p(`\begin{table}[H]\centering\small`)
-	p(`\caption{Change in jobs reached if the loop is cut, and if the bus hours it frees are also run as extra trips on the route (weekday average). \emph{Region}: jobs for the average resident of the region. \emph{Near route}: residents within %.0f~m of any of the route's stops. \emph{Lose/gain}: residents whose 60-minute job count changes by 1\%% or more. Small changes may be luck with connections: moving a route's whole timetable by four minutes, with nothing cut, can shift the near-route figures by a few per cent, and by more on infrequent routes.}`, o.walk)
-	p(`\resizebox{\linewidth}{!}{\begin{tabular}{l*{4}{r}rr@{\hskip 1.5em}*{4}{r}rr}\toprule`)
-	p(` & \multicolumn{6}{c}{Loop cut} & \multicolumn{6}{c}{Loop cut, hours reinvested} \\`)
-	p(` & \multicolumn{2}{c}{Region (jobs)} & \multicolumn{2}{c}{Near route} & \multicolumn{2}{c}{Residents} & \multicolumn{2}{c}{Region (jobs)} & \multicolumn{2}{c}{Near route} & \multicolumn{2}{c}{Residents} \\`)
-	p(`Loop & 30 & 60 & 30 & 60 & lose & gain & 30 & 60 & 30 & 60 & lose & gain \\ \midrule`)
+	p(`\caption{Change in jobs reached within 60 minutes if the loop is cut, and if the bus hours it frees are also run as extra trips on the route (weekday average). \emph{Region}: jobs for the average resident of the region. \emph{Near route}: residents within %.0f~m of any of the route's stops. \emph{Lose/gain}: residents whose job count changes by 1\%% or more. %s}`, o.walk, luck)
+	p(`\resizebox{\linewidth}{!}{\begin{tabular}{l*{4}{r}@{\hskip 1.5em}*{4}{r}}\toprule`)
+	p(` & \multicolumn{4}{c}{Loop cut} & \multicolumn{4}{c}{Loop cut, hours reinvested} \\`)
+	p(` & Region & Near & \multicolumn{2}{c}{Residents} & Region & Near & \multicolumn{2}{c}{Residents} \\`)
+	p(`Loop & (jobs) & route & lose & gain & (jobs) & route & lose & gain \\ \midrule`)
 	for i, l := range lines {
 		row := []string{l.label}
 		cut, more := scenOf(l.idx)
 		for _, s := range []int{cut, more} {
-			for t := range 2 {
-				row = append(row, texSigned(r.Mean(s, region, wk, 0, t)-r.Mean(0, region, wk, 0, t), 0))
-			}
-			for t := range 2 {
-				row = append(row, texPct(r.Mean(0, l.near, wk, 0, t), r.Mean(s, l.near, wk, 0, t)))
-			}
-			lose, gain := r.Shift(s, region, wk, access.Jobs, 1, 0.01)
-			row = append(row, thousands(lose), thousands(gain))
+			lose, gain := r.Shift(s, region, wk, access.Jobs, 0.01)
+			row = append(row, texSigned(r.Mean(s, region, wk, access.Jobs)-r.Mean(0, region, wk, access.Jobs), 0),
+				texPct(r.Mean(0, l.near, wk, access.Jobs), r.Mean(s, l.near, wk, access.Jobs)), thousands(lose), thousands(gain))
 		}
 		p(`%s \\%s`, strings.Join(row, " & "), rule(i))
 	}
 	p(`\bottomrule\end{tabular}}\end{table}`)
 	p("")
 
-	p(`\begin{table}[H]\centering\small`)
-	p(`\caption{Change in destinations reached within 60 minutes by residents within %.0f~m of the route's stops (weekday average). Small changes may be luck with connections: moving a route's whole timetable by four minutes, with nothing cut, can shift the near-route figures by a few per cent, and by more on infrequent routes.}`, o.walk)
-	p(`\resizebox{\linewidth}{!}{\begin{tabular}{l*{5}{r}@{\hskip 1.5em}*{5}{r}}\toprule`)
-	p(` & \multicolumn{5}{c}{Loop cut} & \multicolumn{5}{c}{Loop cut, hours reinvested} \\`)
-	short := "Jobs & Sch. & Hosp. & Groc. & Univ."
-	p(`Loop & %s & %s \\ \midrule`, short, short)
-	for i, l := range lines {
-		row := []string{l.label}
-		cut, more := scenOf(l.idx)
-		for _, s := range []int{cut, more} {
-			for k := range kinds {
-				row = append(row, texPct(r.Mean(0, l.near, wk, k, 1), r.Mean(s, l.near, wk, k, 1)))
+	byKind := func(caption string, change func(l line, s, kind int) string) {
+		p(`\begin{table}[H]\centering\small`)
+		p(`\caption{%s %s}`, caption, luck)
+		p(`\resizebox{\linewidth}{!}{\begin{tabular}{l*{5}{r}@{\hskip 1.5em}*{5}{r}}\toprule`)
+		p(` & \multicolumn{5}{c}{Loop cut} & \multicolumn{5}{c}{Loop cut, hours reinvested} \\`)
+		short := "Jobs & Sch. & Hosp. & Groc. & Univ."
+		p(`Loop & %s & %s \\ \midrule`, short, short)
+		for i, l := range lines {
+			row := []string{l.label}
+			cut, more := scenOf(l.idx)
+			for _, s := range []int{cut, more} {
+				for k := range kinds {
+					row = append(row, change(l, s, k))
+				}
 			}
+			p(`%s \\%s`, strings.Join(row, " & "), rule(i))
 		}
-		p(`%s \\%s`, strings.Join(row, " & "), rule(i))
+		p(`\bottomrule\end{tabular}}\end{table}`)
 	}
-	p(`\bottomrule\end{tabular}}\end{table}`)
+	byKind(fmt.Sprintf(`Change in destinations reached within 60 minutes by residents within %.0f~m of the route's stops (weekday average).`, o.walk),
+		func(l line, s, k int) string { return texPct(r.Mean(0, l.near, wk, k), r.Mean(s, l.near, wk, k)) })
+	p("")
+	byKind(fmt.Sprintf(`The other way round: change in the residents of the region who can get within 60 minutes to the average job, school, hospital, grocery store or university within %.0f~m of the route's stops (weekday average). A dash means there is none.`, o.walk),
+		func(l line, s, k int) string {
+			g := back.OfKind(l.at, k)
+			return texPct(back.Mean(0, g, wk, access.Residents), back.Mean(s, g, wk, access.Residents))
+		})
 	return b.String()
 }
 
@@ -749,18 +802,26 @@ func texPct(was, is float64) string {
 // nearBatch loops with four scenarios each, and today's, fit in one run.
 const nearBatch = 15
 
-// onlyRow is what a loop means to the residents who have no other stop of its route, as
-// weekday averages.
+// onlyRow is what a loop means to the residents who have no other stop of its route, and
+// to the places that have none, as weekday averages.
 type onlyRow struct {
 	label            string
 	pop              float64
 	today, cut, more access.Counts
 	// chance is how far their jobs move when the route merely runs 4 minutes earlier or
 	// later: the larger of the two, as a share of today.
-	chance [2]float64
+	chance float64
+	places [access.NKinds]servedRow
 }
 
-func onlyRows(o *accessOpts, r *access.Result, loops []cutLoop) []onlyRow {
+// servedRow is the residents who can get to the average place of one kind.
+type servedRow struct {
+	n                float64 // jobs, or places
+	today, cut, more float64
+	chance           float64
+}
+
+func onlyRows(o *accessOpts, r, back *access.Result, loops []cutLoop) []onlyRow {
 	wk := r.WindowsWhere(access.Window.Weekday)
 	var out []onlyRow
 	for i, l := range loops {
@@ -768,18 +829,27 @@ func onlyRows(o *accessOpts, r *access.Result, loops []cutLoop) []onlyRow {
 		row := onlyRow{label: l.label, pop: g.Pop}
 		cut, more := scenOf(i)
 		early, late := scenOf(len(loops) + i) // the shifts follow every loop's cuts
-		for k := range access.NKinds {
-			for b := range 2 {
-				row.today[k][b] = float32(r.Mean(0, g, wk, k, b))
-				row.cut[k][b] = float32(r.Mean(cut, g, wk, k, b))
-				row.more[k][b] = float32(r.Mean(more, g, wk, k, b))
+		chance := func(r *access.Result, g access.Group, count int) (c float64) {
+			was := r.Mean(0, g, wk, count)
+			if was == 0 {
+				return 0
 			}
-		}
-		for b := range 2 {
-			was := r.Mean(0, g, wk, access.Jobs, b)
 			for _, s := range []int{early, late} {
-				row.chance[b] = max(row.chance[b], math.Abs(r.Mean(s, g, wk, access.Jobs, b)-was)/was)
+				c = max(c, math.Abs(r.Mean(s, g, wk, count)-was)/was)
 			}
+			return c
+		}
+		for k := range access.NKinds {
+			row.today[k] = float32(r.Mean(0, g, wk, k))
+			row.cut[k] = float32(r.Mean(cut, g, wk, k))
+			row.more[k] = float32(r.Mean(more, g, wk, k))
+		}
+		row.chance = chance(r, g, access.Jobs)
+		at := l.groups(o, back)[0]
+		for k := range access.NKinds {
+			kg := back.OfKind(at, k)
+			row.places[k] = servedRow{kg.Pop, back.Mean(0, kg, wk, access.Residents), back.Mean(cut, kg, wk, access.Residents),
+				back.Mean(more, kg, wk, access.Residents), chance(back, kg, access.Residents)}
 		}
 		out = append(out, row)
 	}
@@ -787,24 +857,34 @@ func onlyRows(o *accessOpts, r *access.Result, loops []cutLoop) []onlyRow {
 }
 
 func printOnly(w io.Writer, o *accessOpts, rows []onlyRow) {
-	fmt.Fprintf(w, "Residents within %.0f m of the loop's stops and of no other stop of the route: change in jobs reached (weekday average)\n", o.walk)
+	fmt.Fprintf(w, "Residents within %.0f m of the loop's stops and of no other stop of the route: change in jobs reached within 60 minutes (weekday average)\n", o.walk)
 	fmt.Fprintln(w, "chance: the larger change from running the whole route 4 min earlier or later, no loop cut")
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', tabwriter.AlignRight)
-	fmt.Fprintln(tw, "loop\tresidents\ttoday 30\t60\tcut 30\t60\treinvested 30\t60\tchance 30\t60\t")
+	fmt.Fprintln(tw, "loop\tresidents\ttoday\tcut\treinvested\tchance\t")
 	for _, r := range rows {
-		fmt.Fprintf(tw, "%s\t%.0f", r.label, r.pop)
 		if r.pop == 0 {
-			fmt.Fprintln(tw, strings.Repeat("\t-", 8)+"\t")
+			fmt.Fprintf(tw, "%s\t0\t-\t-\t-\t-\t\n", r.label)
 			continue
 		}
-		was := r.today[access.Jobs]
-		fmt.Fprintf(tw, "\t%.0f\t%.0f", was[0], was[1])
-		for _, is := range [][2]float32{r.cut[access.Jobs], r.more[access.Jobs]} {
-			for b := range 2 {
-				fmt.Fprintf(tw, "\t%s", pct(float64(was[b]), float64(is[b])))
+		was := float64(r.today[access.Jobs])
+		fmt.Fprintf(tw, "%s\t%.0f\t%.0f\t%s\t%s\t%.3f%%\t\n", r.label, r.pop, was, pct(was, float64(r.cut[access.Jobs])), pct(was, float64(r.more[access.Jobs])), 100*r.chance)
+	}
+	tw.Flush()
+
+	fmt.Fprintf(w, "\nThe other way round, places within %.0f m of the loop's stops and of no other stop of the route: change in residents who can get to the average one within 60 minutes (weekday average)\n", o.walk)
+	tw = tabwriter.NewWriter(w, 0, 0, 2, ' ', tabwriter.AlignRight)
+	fmt.Fprintln(tw, "loop\tplace\tnumber\ttoday\tcut\treinvested\tchance\t")
+	for _, r := range rows {
+		none := true
+		for k, s := range r.places {
+			if s.n > 0 {
+				none = false
+				fmt.Fprintf(tw, "%s\t%s\t%.0f\t%.0f\t%s\t%s\t%.3f%%\t\n", r.label, access.Kinds[k], s.n, s.today, pct(s.today, s.cut), pct(s.today, s.more), 100*s.chance)
 			}
 		}
-		fmt.Fprintf(tw, "\t%.3f%%\t%.3f%%\t\n", 100*r.chance[0], 100*r.chance[1])
+		if none {
+			fmt.Fprintf(tw, "%s\tnone\t0\t-\t-\t-\t-\t\n", r.label)
+		}
 	}
 	tw.Flush()
 }
@@ -814,27 +894,44 @@ func onlyTeX(o *accessOpts, rows []onlyRow) string {
 	p := func(f string, a ...any) { fmt.Fprintf(&b, f+"\n", a...) }
 	p("%% Generated by loopy access -near; do not edit by hand.")
 	p(`\begin{table}[H]\centering\small`)
-	p(`\caption{Change in destinations reached by the residents who rely on the loop: those within %.0f~m of its stops and of no other stop on the route (weekday average). Schools, hospitals, groceries and universities are within 60 minutes. \emph{Chance}: the larger change in jobs when the route's whole timetable runs four minutes earlier or later with nothing cut; changes smaller than that may be luck with connections.}`, o.walk)
-	p(`\resizebox{\linewidth}{!}{\begin{tabular}{lr@{\hskip 1.5em}*{6}{r}@{\hskip 1.5em}rr@{\hskip 1.5em}rr}\toprule`)
-	p(` & & \multicolumn{6}{c}{Loop cut} & \multicolumn{2}{c}{Reinvested} & \multicolumn{2}{c}{Chance} \\`)
-	p(` & & \multicolumn{2}{c}{Jobs} & & & & & \multicolumn{2}{c}{Jobs} & \multicolumn{2}{c}{Jobs} \\`)
-	p(`Loop & Residents & 30 & 60 & Sch. & Hosp. & Groc. & Univ. & 30 & 60 & 30 & 60 \\ \midrule`)
+	p(`\caption{Change in destinations reached within 60 minutes by the residents who rely on the loop: those within %.0f~m of its stops and of no other stop on the route (weekday average). \emph{Chance}: the larger change in jobs when the route's whole timetable runs four minutes earlier or later with nothing cut; changes smaller than that may be luck with connections.}`, o.walk)
+	p(`\resizebox{\linewidth}{!}{\begin{tabular}{lr@{\hskip 1.5em}*{5}{r}@{\hskip 1.5em}r@{\hskip 1.5em}r}\toprule`)
+	p(` & & \multicolumn{5}{c}{Loop cut} & Reinvested & Chance \\`)
+	p(`Loop & Residents & Jobs & Sch. & Hosp. & Groc. & Univ. & Jobs & Jobs \\ \midrule`)
 	for _, r := range rows {
 		row := []string{texEscape.Replace(r.label), thousands(r.pop)}
 		if r.pop == 0 {
-			p(`%s%s \\`, strings.Join(row, " & "), strings.Repeat(" & --", 10))
+			p(`%s%s \\`, strings.Join(row, " & "), strings.Repeat(" & --", 7))
 			continue
 		}
-		change := func(is access.Counts, kind, b int) string {
-			return texPct(float64(r.today[kind][b]), float64(is[kind][b]))
-		}
-		row = append(row, change(r.cut, access.Jobs, 0))
 		for k := range access.NKinds {
-			row = append(row, change(r.cut, k, 1))
+			row = append(row, texPct(float64(r.today[k]), float64(r.cut[k])))
 		}
-		row = append(row, change(r.more, access.Jobs, 0), change(r.more, access.Jobs, 1))
-		for b := range 2 {
-			row = append(row, fmt.Sprintf(`$\pm$%.1f\%%`, 100*r.chance[b]))
+		row = append(row, texPct(float64(r.today[access.Jobs]), float64(r.more[access.Jobs])), fmt.Sprintf(`$\pm$%.1f\%%`, 100*r.chance))
+		p(`%s \\`, strings.Join(row, " & "))
+	}
+	p(`\bottomrule\end{tabular}}\end{table}`)
+	p("")
+
+	p(`\begin{table}[H]\centering\small`)
+	p(`\caption{The other way round: change in the residents of the region who can get within 60 minutes to the places that rely on the loop, those within %.0f~m of its stops and of no other stop on the route (average job, school, hospital, grocery store or university; weekday average). A dash means there is none. \emph{Today}: residents who can get to the average such job. \emph{Chance}: as in the table above.}`, o.walk)
+	p(`\resizebox{\linewidth}{!}{\begin{tabular}{lrr@{\hskip 1.5em}*{5}{r}@{\hskip 1.5em}r@{\hskip 1.5em}r}\toprule`)
+	p(` & & & \multicolumn{5}{c}{Loop cut} & Reinvested & Chance \\`)
+	p(`Loop & Jobs there & Today & Jobs & Sch. & Hosp. & Groc. & Univ. & Jobs & Jobs \\ \midrule`)
+	for _, r := range rows {
+		jobs := r.places[access.Jobs]
+		row := []string{texEscape.Replace(r.label), thousands(jobs.n), "--"}
+		if jobs.n > 0 {
+			row[2] = thousands(jobs.today)
+		}
+		for _, s := range r.places {
+			row = append(row, texPct(s.today, s.cut))
+		}
+		row = append(row, texPct(jobs.today, jobs.more))
+		if jobs.today > 0 {
+			row = append(row, fmt.Sprintf(`$\pm$%.1f\%%`, 100*jobs.chance))
+		} else {
+			row = append(row, "--")
 		}
 		p(`%s \\`, strings.Join(row, " & "))
 	}

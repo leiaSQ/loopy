@@ -1,11 +1,12 @@
 // Package access measures Access to Destinations: how many jobs, schools, hospitals,
 // grocery stores and universities the average resident can reach on foot and by transit
-// within 30 or 60 minutes, and how that changes when a route's timetable does.
+// within 60 minutes, how many residents can reach a given place (Served), and how both
+// change when a route's timetable does.
 //
 // It is the calculation Remix's Network Jane runs. For every populated place in the
 // region and a spread of departure times it finds the earliest arrival everywhere
 // (a connection scan over the day's timetable, walking over the OSM pedestrian graph
-// to, between and from stops), counts the destinations inside each time budget, and
+// to, between and from stops), counts the destinations inside the time budget, and
 // averages over departures, then over residents. Two scenarios measured the same way
 // can be subtracted place by place.
 package access

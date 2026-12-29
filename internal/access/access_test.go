@@ -40,7 +40,7 @@ func network(xs []float64, trips []Trip) *Network {
 }
 
 // One bus from x=0 to x=10 km at 08:10, 20 minutes: a job at the far stop is reached
-// within 30 minutes only by departures from 08:00, within 60 only from 07:30.
+// within 60 minutes only by departures from 07:30.
 func TestRunByHand(t *testing.T) {
 	net := network([]float64{0, 10000}, []Trip{{Route: "A", Calls: []Call{{0, 29400, 29400}, {1, 30600, 30600}}}})
 	p := DefaultParams
@@ -52,13 +52,11 @@ func TestRunByHand(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := res.N[0][0][0]
-	// Departures at 08:00..08:10 (11 of 120) make the 30 budget; 07:30..08:10 (41) the 60.
-	want := Counts{Jobs: {100 * 11 / 120.0, 100 * 41 / 120.0}, Schools: {1, 1}, Hospitals: {0, 1}}
+	// Departures at 07:30..08:10 (41 of 120) make it.
+	want := Counts{Jobs: 100 * 41 / 120.0, Schools: 1, Hospitals: 1}
 	for k := range want {
-		for b := range want[k] {
-			if math.Abs(float64(got[k][b]-want[k][b])) > 1e-4 {
-				t.Errorf("%s within %v min: got %v, want %v", Kinds[k], p.Budgets[b]/60, got[k][b], want[k][b])
-			}
+		if math.Abs(float64(got[k]-want[k])) > 1e-4 {
+			t.Errorf("%s: got %v, want %v", Kinds[k], got[k], want[k])
 		}
 	}
 }
@@ -92,7 +90,7 @@ func TestRunAgainstBruteForce(t *testing.T) {
 		}
 		var origins []Origin
 		for range 25 {
-			origins = append(origins, Origin{geo.XY{X: float64(rng.IntN(6000))}, 1, "110010000000000"})
+			origins = append(origins, Origin{geo.XY{X: float64(rng.IntN(6000))}, float64(1 + rng.IntN(50)), "110010000000000"})
 		}
 		win := Window{"am", day, 7 * 3600, 8 * 3600}
 		// Scenarios re-time each route a little or a lot, or drop some of its trips, so
@@ -123,19 +121,37 @@ func TestRunAgainstBruteForce(t *testing.T) {
 			t.Fatal(err)
 		}
 		reused += res.Reused / 30
+		back, err := Served(context.Background(), net, g, origins, dests, []Window{win}, scen, p, quiet)
+		if err != nil {
+			t.Fatal(err)
+		}
 		for s := range scen {
 			d := scen[s].Days[key]
 			if d == nil {
 				d = net.Days[key]
 			}
+			reach := make([][]float64, len(origins)) // [origin][place]
 			for i, o := range origins {
-				want := brute(xs, d.Trips, dests, o.Pt.X, win, p)
+				reach[i] = brute(xs, d.Trips, dests, o.Pt.X, win, p)
+			}
+			for j := range dests {
+				want := 0.0
+				for i, o := range origins {
+					want += o.Pop * reach[i][j]
+				}
+				if got := float64(back.N[s][0][j][Residents]); math.Abs(got-want) > 1e-3 {
+					t.Fatalf("seed %d scenario %d place %d: %v residents reach it, want %v", seed, s, j, got, want)
+				}
+			}
+			for i := range origins {
+				var want [NKinds]float64
+				for j, x := range dests {
+					want[x.Kind] += x.N * reach[i][j]
+				}
 				got := res.N[s][0][i]
 				for k := range want {
-					for b := range want[k] {
-						if math.Abs(float64(got[k][b])-want[k][b]) > 1e-3 {
-							t.Fatalf("seed %d scenario %d origin %d %s budget %d: got %v, want %v", seed, s, i, Kinds[k], b, got[k][b], want[k][b])
-						}
+					if math.Abs(float64(got[k])-want[k]) > 1e-3 {
+						t.Fatalf("seed %d scenario %d origin %d %s: got %v, want %v", seed, s, i, Kinds[k], got[k], want[k])
 					}
 				}
 			}
@@ -147,8 +163,10 @@ func TestRunAgainstBruteForce(t *testing.T) {
 	t.Logf("%.0f%% of scenario runs reused", 100*reused)
 }
 
-func brute(xs []float64, trips []Trip, dests []Dest, from float64, win Window, p Params) (out [NKinds][2]float64) {
+// brute is the share of departures that reach each destination in time.
+func brute(xs []float64, trips []Trip, dests []Dest, from float64, win Window, p Params) []float64 {
 	secs := func(a, b float64) float64 { return math.Floor(math.Abs(a-b)/p.WalkSpeed + 0.5) }
+	out := make([]float64, len(dests))
 	n := 0
 	for t := win.From; t < win.To; t += int32(p.Step) {
 		n++
@@ -179,24 +197,20 @@ func brute(xs []float64, trips []Trip, dests []Dest, from float64, win Window, p
 				}
 			}
 		}
-		for _, d := range dests {
+		for j, d := range dests {
 			took := secs(d.Pt.X, from)
 			for i, x := range xs {
 				if math.Abs(x-d.Pt.X) <= p.MaxWalk {
 					took = min(took, arrive[i]+secs(x, d.Pt.X)-float64(t))
 				}
 			}
-			for b, m := range p.Budgets {
-				if took <= m {
-					out[d.Kind][b] += d.N
-				}
+			if took <= p.Budget {
+				out[j]++
 			}
 		}
 	}
 	for k := range out {
-		for b := range out[k] {
-			out[k][b] /= float64(n)
-		}
+		out[k] /= float64(n)
 	}
 	return out
 }
