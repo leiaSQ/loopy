@@ -98,8 +98,9 @@ func hours(t *Trip) float64 {
 // Reinvest runs each cut route more often, so that it uses the bus hours it used in
 // before. Every headway shrinks by the same share, all day: trip k of the new timetable
 // starts where the old one's k/f-th would have (f = hours before / hours after) and
-// copies its nearest old trip.
-func Reinvest(before, after *Day, routes []string) (*Day, int) {
+// copies its nearest old trip. extra adds bus hours to a route's budget, or takes them
+// away when negative; it may be nil.
+func Reinvest(before, after *Day, routes []string, extra map[string]float64) (*Day, int) {
 	out := &Day{Date: after.Date}
 	added := 0
 	hrs := func(d *Day, r string) (h float64) {
@@ -120,7 +121,7 @@ func Reinvest(before, after *Day, routes []string) (*Day, int) {
 		if h == 0 {
 			continue
 		}
-		f := hrs(before, r) / h
+		f := (hrs(before, r) + extra[r]) / h
 		byDir := map[int][]Trip{}
 		for _, t := range after.Trips {
 			if t.Route == r {

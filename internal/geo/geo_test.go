@@ -140,3 +140,15 @@ func TestHullFillsAndDropsSpecks(t *testing.T) {
 		t.Errorf("hull spans x %.0f..%.0f, want about -30..430", bb.Min.X, bb.Max.X)
 	}
 }
+
+// Cover keeps a hole bigger than maxHole, and its rings' signed areas net it out.
+func TestCoverKeepsBigHoles(t *testing.T) {
+	sq := []XY{{X: 0, Y: 0}, {X: 400, Y: 0}, {X: 400, Y: 400}, {X: 0, Y: 400}, {X: 0, Y: 0}}
+	rings := Cover([][]XY{sq}, 10, 30, 0, 20000, 50000)
+	if want := 460.0*460 - 340*340; len(rings) != 2 || math.Abs(Area(rings)-want) > 0.05*want {
+		t.Errorf("%d rings of %.0f m², want 2 of about %.0f", len(rings), Area(rings), want)
+	}
+	if rings = Cover([][]XY{sq}, 10, 30, 0, 20000, 200000); len(rings) != 1 {
+		t.Errorf("%d rings, want the hole filled", len(rings))
+	}
+}

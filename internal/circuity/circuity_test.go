@@ -91,11 +91,32 @@ func TestNoUTurn(t *testing.T) {
 	// One way out of the start leads only to a dead end; turning there is not allowed.
 	d := &osm.DriveNet{Roads: []osm.Road{road(1, 1, 5), road(2, 1, 10)}}
 	n := New(d)
-	if arcs, _, ok := n.search(snap{0, 100}, snap{0, 50}, nil, nil); !ok || len(arcs) != 1 || arcs[0]%2 != 1 {
+	if arcs, _, ok := n.search(snap{0, 100}, snap{0, 50}, nil, nil, -1); !ok || len(arcs) != 1 || arcs[0]%2 != 1 {
 		t.Errorf("back along a two-way street: %v %v", arcs, ok)
 	}
 	d.Roads[0].Dir = 1
-	if arcs, l, ok := New(d).search(snap{0, 100}, snap{0, 50}, nil, nil); ok {
+	if arcs, l, ok := New(d).search(snap{0, 100}, snap{0, 50}, nil, nil, -1); ok {
 		t.Errorf("found %v, %.0f m, by turning round", arcs, l)
+	}
+}
+
+// Through visits points in order and may not turn round at them.
+func TestThrough(t *testing.T) {
+	d := &osm.DriveNet{Roads: []osm.Road{road(1, 10, 1), road(2, 1, 2, 3, 4), road(3, 1, 5), road(4, 5, 4), road(5, 4, 11)}}
+	n := New(d)
+	line, at, err := n.Through([]geo.XY{{X: -100}, {X: 500, Y: 200}, {X: 1100}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []float64{0, 800, 1600}; math.Abs(at[1]-want[1]) > 1 || math.Abs(at[2]-want[2]) > 1 || math.Abs(line.Length()-want[2]) > 1 {
+		t.Errorf("at %v, length %.0f, want %v", at, line.Length(), want)
+	}
+	// Up to the top road and back to the start's side: on past 4 and round by the
+	// bottom, 100+700+700+1000+100, not a U-turn back the 800 m it came.
+	if _, at, err = n.Through([]geo.XY{{X: -100}, {X: 500, Y: 200}, {X: -100}}); err != nil || math.Abs(at[2]-2600) > 1 {
+		t.Errorf("there and back: %v %v, want 2600", at, err)
+	}
+	if _, _, err = n.Through([]geo.XY{{X: -100}, {X: 500, Y: 900}}); err == nil {
+		t.Error("a point off every street was accepted")
 	}
 }

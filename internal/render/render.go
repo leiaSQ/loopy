@@ -34,6 +34,8 @@ type Map struct {
 	Extent geo.BBox
 	W, H   float64 // frame size, mm
 	s      float64 // mm per metre
+	x0, y0 float64 // the frame's bottom left corner on the page, mm
+	clip   bool    // cut layers at the frame, for maps that share a page
 
 	c     *canvas.Canvas
 	ctx   *canvas.Context
@@ -47,7 +49,7 @@ type Map struct {
 // extent's aspect ratio.
 func New(extent geo.BBox, widthMM float64) *Map {
 	ew, eh := extent.Max.X-extent.Min.X, extent.Max.Y-extent.Min.Y
-	m := &Map{Extent: extent, W: widthMM, H: widthMM * eh / ew, s: widthMM / ew}
+	m := &Map{Extent: extent, W: widthMM, H: widthMM * eh / ew, s: widthMM / ew, x0: margin, y0: band + margin}
 	m.c = canvas.New(m.W+2*margin, m.H+2*margin+band)
 	m.ctx = canvas.NewContext(m.c)
 	m.ctx.SetFillColor(color.White)
@@ -71,7 +73,7 @@ func loadFamily(name string, style canvas.FontStyle, fallback []byte) *canvas.Fo
 
 // MM converts a projected point to page millimetres.
 func (m *Map) MM(p geo.XY) (float64, float64) {
-	return margin + (p.X-m.Extent.Min.X)*m.s, band + margin + (p.Y-m.Extent.Min.Y)*m.s
+	return m.x0 + (p.X-m.Extent.Min.X)*m.s, m.y0 + (p.Y-m.Extent.Min.Y)*m.s
 }
 
 // MetresToMM is the page size of a ground distance, for strokes sized in metres.
@@ -122,20 +124,34 @@ func (m *Map) Line(pts []geo.XY, st Stroke) {
 	}
 	m.ctx.SetStrokeJoiner(canvas.RoundJoin)
 	m.ctx.SetDashes(0, st.Dashes...)
-	m.ctx.DrawPath(0, 0, m.path(pts))
+	if m.clip {
+		for _, part := range clipLine(pts, m.Extent) {
+			m.ctx.DrawPath(0, 0, m.path(part))
+		}
+	} else {
+		m.ctx.DrawPath(0, 0, m.path(pts))
+	}
 	m.ctx.SetDashes(0)
 }
 
 // Polygon fills rings (outer and holes) even-odd.
 func (m *Map) Polygon(rings [][]geo.XY, fill color.Color, outline *Stroke) {
-	if len(rings) == 0 || !m.visible(rings[0], 0) {
-		return
-	}
 	p := &canvas.Path{}
 	for _, r := range rings {
+		if !m.visible(r, 0) {
+			continue
+		}
+		if m.clip {
+			if r = clipRing(r, m.Extent); len(r) < 3 {
+				continue
+			}
+		}
 		rp := m.path(r)
 		rp.Close()
 		p = p.Append(rp)
+	}
+	if p.Empty() {
+		return
 	}
 	m.ctx.SetFillColor(fill)
 	m.ctx.SetFillRule(canvas.EvenOdd)
@@ -151,7 +167,7 @@ func (m *Map) Polygon(rings [][]geo.XY, fill color.Color, outline *Stroke) {
 
 // Dot draws a circle of radius r mm.
 func (m *Map) Dot(p geo.XY, r float64, fill, stroke color.Color, strokeW float64) {
-	if !m.Extent.Pad(50).Contains(p) {
+	if !m.Extent.Pad(50).Contains(p) || m.clip && !m.Extent.Contains(p) {
 		return
 	}
 	x, y := m.MM(p)
@@ -211,14 +227,20 @@ func (m *Map) Finish(title, subtitle string) {
 	m.ctx.SetStrokeColor(color.RGBA{0x55, 0x55, 0x55, 0xff})
 	m.ctx.SetStrokeWidth(0.3)
 	m.ctx.DrawPath(margin, band+margin, canvas.Rectangle(m.W, m.H))
+	m.titles(title, subtitle, m.W)
+	m.scaleBar()
+	m.northArrow()
+}
 
+// titles writes the title and subtitle at the top of the band, width mm wide.
+func (m *Map) titles(title, subtitle string, width float64) {
 	ink := color.RGBA{0x1a, 0x1a, 0x1a, 0xff}
 	m.ctx.DrawText(margin, band-1, canvas.NewTextLine(m.bold.Face(12, ink), title, canvas.Left))
 	// The subtitle wraps to the frame width, at most two lines; the legends start below.
 	sub := m.fonts.Face(7.5, color.RGBA{0x55, 0x55, 0x55, 0xff})
 	var lines []string
 	for _, w := range strings.Fields(subtitle) {
-		if n := len(lines); n > 0 && canvas.NewTextLine(sub, lines[n-1]+" "+w, canvas.Left).Bounds().W() <= m.W {
+		if n := len(lines); n > 0 && canvas.NewTextLine(sub, lines[n-1]+" "+w, canvas.Left).Bounds().W() <= width {
 			lines[n-1] += " " + w
 		} else {
 			lines = append(lines, w)
@@ -227,8 +249,6 @@ func (m *Map) Finish(title, subtitle string) {
 	for i, l := range lines[:min(len(lines), 2)] {
 		m.ctx.DrawText(margin, band-6.5-float64(i)*3.4, canvas.NewTextLine(sub, l, canvas.Left))
 	}
-	m.scaleBar()
-	m.northArrow()
 }
 
 // scaleBar draws a bar of a round length about a fifth of the frame wide, bottom right
@@ -243,7 +263,7 @@ func (m *Map) scaleBar() {
 		}
 	}
 	w := ground * m.s
-	x0, y0 := margin+m.W-w-4, band+margin+4
+	x0, y0 := m.x0+m.W-w-4, m.y0+4
 	m.ctx.SetStrokeColor(canvas.Transparent)
 	m.ctx.SetFillColor(color.RGBA{0xff, 0xff, 0xff, 0xd0})
 	m.ctx.DrawPath(x0-2, y0-2, canvas.Rectangle(w+4, 7))
@@ -266,7 +286,7 @@ func (m *Map) scaleBar() {
 
 // northArrow: UTM grid north, which in zone 18 near DC is within 1.4° of true north.
 func (m *Map) northArrow() {
-	x, y := margin+m.W-6, band+margin+m.H-12
+	x, y := m.x0+m.W-6, m.y0+m.H-12
 	p := &canvas.Path{}
 	p.MoveTo(0, 8)
 	p.LineTo(2.4, 0)

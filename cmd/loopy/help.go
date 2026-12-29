@@ -311,6 +311,56 @@ var helpTopics = []helpTopic{
 		see:   []string{"loop", "layer", "rail"},
 	},
 	{
+		key:     "divert",
+		aliases: []string{"diversions", "diversion"},
+		title:   "score other routes sent through a cut loop's streets",
+		cmd:     "divert",
+		usage:   []string{"loopy divert -loop NAME [flags] [DIVERSION...]", "loopy divert -loop P40-d0-1 -csv p40.csv"},
+		body: []string{
+			"Cuts a loop, sends another route through its streets and back to its own path, and compares the diversions in loopy.json (all of them unless named) by what is in reach within 60 minutes, as loopy access counts it.",
+			"",
+			"Every option runs today's bus hours. The hours the cut saves pay for the diversion first; what is left runs more trips, on the loop's own route in one row and on the diverted route in the other.",
+			"",
+			"A diversion has a path for each direction: the stops where the route leaves and rejoins its own way, and in between what it passes, in order:",
+			"",
+			`  {"name": "P42-58", "route": "P42", "paths": [{"direction": 0,`,
+			`   "leave": "8016", "rejoin": "18797", "via": ["8022", "-76.92,38.94"]}]}`,
+			"",
+			"A stop_id in via is called at; LON,LAT is only driven through. The streets between them are the shortest legal drive (one-way streets, turn restrictions, no highways). It can still turn round through a gap in a median, so look at the insets of loopy shed. A stop may be used in either direction, on the understanding that a pole goes up across the street.",
+			"",
+			"- time: the diversion is driven at the speed buses are seen to run the loop, stops included, by time of day. Stops the route no longer passes are dropped; trips keep their times up to where they leave and shift after they rejoin.",
+			"- loop homes, schools and jobs: those within -walk of the loop's stops and of no other stop of its route.",
+			"- left stops: homes within -walk of the stops the diverted route no longer calls at.",
+			"- all routes: homes and schools within -walk of any stop of the loop's route or a diverted one.",
+			"- (±): the changed route also runs 4 minutes earlier and later, since where its buses happen to meet others is luck. The figure is the mean of the three; do not read differences smaller than the range.",
+			"",
+			"Not modelled: whether a bus can make each turn, layovers, and whether the longer trips need another bus.",
+		},
+		flags: []string{"loop", "date", "days", "max-walk", "walk", "approach", "people", "layer-config", "rail-config", "region", "csv"},
+		see:   []string{"shed", "access", "loop"},
+	},
+	{
+		key:     "shed",
+		aliases: []string{"pin", "isochrone", "transitshed"},
+		title:   "figure: everywhere within 60 minutes of a pin",
+		cmd:     "shed",
+		usage: []string{"loopy shed [flags] PIN...", `loopy shed "Port Towns Elementary"`,
+			`loopy shed -loop P40-d0-1 -divert P14-58 -window 14:30-16:30 "Port Towns Elementary"`},
+		body: []string{
+			"Drops a pin and shades where transit and walking lead from it in 15, 30, 45 and 60 minutes. PIN is LON,LAT, or the name of a school, university, hospital or grocery store, or enough of the name to match only one. Several pins make a figure each.",
+			"",
+			"- alone: one panel, today.",
+			"- -loop: two panels, today and with the loop cut and its bus hours run as more trips on its route.",
+			"- -loop and -divert: a third, where the saved hours pay for a diversion (loopy -h divert) first and the rest run more trips on the route -spare names.",
+			"",
+			"Orange is in reach today and not in that panel; the dashed line is the edge of today's reach. The insets show the routes by the loop.",
+			"",
+			"A place is shaded by the time that at least half the departures in -window meet, waiting included, so the shed is a typical trip and not the luckiest one. The residents and jobs over each panel are those at the shaded places. loopy access and loopy divert average over departures instead, so their percentages differ. Trips follow the same rules and timetables as loopy access; see its page for what is left out.",
+		},
+		flags: []string{"loop", "divert", "spare", "window", "date", "days", "max-walk", "approach", "people", "layer-config", "rail-config", "width", "title", "out"},
+		see:   []string{"divert", "access", "map"},
+	},
+	{
 		key:     "circuity",
 		aliases: []string{"directness"},
 		title:   "how far out of its way a route goes",
@@ -461,6 +511,8 @@ ANALYSE
   speed -group G          observed speed along routes, vs schedule         speed
   loop NAME               loop time cost vs residents/jobs it alone serves loop
   access NAME...          destinations in reach with and without a loop    access
+  divert -loop NAME       other routes sent through a cut loop's streets   divert
+  shed PIN...             figure: all within 60 minutes of a pin           shed
   circuity ROUTE...       route length over the most direct legal drive     circuity
   map -group G | -loop N  figure: speeds, streets, walksheds, density      map
   rail                    rail plan: station pairs before and after        rail

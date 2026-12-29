@@ -28,6 +28,8 @@ contrib/poll-when-keyed.sh &        # or install contrib/loopy-poll.service
 ./loopy loop -out loop.pdf C13-d0-1 # the report and its figure
 ./loopy loop -out loops.pdf all     # every configured loop
 ./loopy access -tex access.tex F20-d0-1 P60-d0-1   # destinations in reach with and without loops
+./loopy divert -loop P40-d0-1                      # other routes sent through a cut loop's streets
+./loopy shed -loop P40-d0-1 -divert P14-58 "Port Towns Elementary"   # 60 minutes from a pin, before and after
 ./loopy circuity frequent-loops                    # route length over the most direct legal drive
 
 ./loopy rail import                 # Metrorail plan layers from the ArcGIS GDB (needs ogr2ogr)
@@ -55,6 +57,7 @@ Everything goes under `data/` (`-data` to move it). The API key lives outside th
 | corrected people | `internal/layer` | `loopy layer`: LODES and Census corrected per `LODES_CORRECTIONS_PLAN.md`, every change in a ledger; `loop` and `map` use it by default (`-people raw` for the old counts), and count its large blocks building by building |
 | cost/benefit | `internal/loop/analyze.go` | loop time vs bypass at each run's own corridor speed; residents/jobs only the loop serves; Metro stations only the loop reaches |
 | access to destinations | `internal/access` | `loopy access`: jobs, schools, hospitals, groceries and universities the average resident reaches in 60 min by transit and on foot, and how many residents reach the average job, school, ... near the loop, today, with a loop cut, and with its bus hours reinvested as frequency; needs `loopy rail fetch` for the other operators' timetables |
+| diversions, sheds | `internal/access/divert.go`, `shed.go` | `loopy divert`: another route sent through a cut loop's streets, paid for by the hours the cut saves (`diversions` in `loopy.json`); `loopy shed`: a figure of everywhere within 60 minutes of a pin, today, with a loop cut, and with a diversion |
 | circuity | `internal/circuity`, `internal/osm/drive.go` | `loopy circuity`: route length over the shortest legal drive between its ends, without highways or restricted roads the route does not use itself |
 | rail plans | `internal/rail` | `loopy rail`: today's network from the rail GTFS, plan services from `rail.json`; resident×job station pairs within a door-to-door time, before and after, and what each plan segment adds |
 | ridership | `internal/ridership`, `internal/tns` | `loopy ridership`: average-weekday boardings and alightings by stop and route, from an Oracle table named in `tnsnames.ora` to a CSV |

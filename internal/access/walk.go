@@ -89,6 +89,7 @@ type walkSearch struct {
 	reached []int32 // things
 	now     int32
 	pq      []pqItem
+	visit   func(node int32, d float32) // if set, called once for each junction in reach
 }
 
 type pqItem struct {
@@ -135,6 +136,9 @@ func (s *walkSearch) from(src []walkSource, limit float64) {
 		it := s.pop()
 		if it.d > s.dist[it.n] {
 			continue
+		}
+		if s.visit != nil {
+			s.visit(it.n, it.d)
 		}
 		for _, h := range w.byNode[it.n] {
 			thing(h.thing, it.d+h.d)

@@ -237,7 +237,7 @@ func TestApplyAndReinvest(t *testing.T) {
 		t.Errorf("stats %+v", st)
 	}
 	// 40 hours at 32 minutes a trip is 75 trips, 8 minutes apart.
-	more, added := Reinvest(before, after, []string{"A"})
+	more, added := Reinvest(before, after, []string{"A"}, nil)
 	if added != 15 || len(more.Trips) != 76 {
 		t.Fatalf("added %d trips, %d in all", added, len(more.Trips))
 	}

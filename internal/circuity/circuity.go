@@ -238,7 +238,7 @@ func (n *Net) Direct(shape *geo.Line, from, to float64) (Path, error) {
 			if !ok1 || !ok2 {
 				continue
 			}
-			arcs, d, ok := n.search(s, e, open, passed)
+			arcs, d, ok := n.search(s, e, open, passed, -1)
 			if !ok {
 				continue
 			}
@@ -316,8 +316,9 @@ func (n *Net) goes(arc int32) bool {
 }
 
 // search is A* over arcs, not nodes, since what may follow depends on the road arrived
-// by. It returns the arcs from the start's to the end's, and the distance.
-func (n *Net) search(s, t snap, open, passed map[int32]bool) ([]int32, float64, bool) {
+// by. It returns the arcs from the start's to the end's, and the distance. first, if not
+// -1, is the arc to set out along.
+func (n *Net) search(s, t snap, open, passed map[int32]bool, first int32) ([]int32, float64, bool) {
 	goal := n.edges[t.edge].line.At(t.m)
 	size := func(a int32) float64 { return n.edges[a/2].line.Length() }
 	// before is how much of an arc lies before a snapped point.
@@ -338,7 +339,7 @@ func (n *Net) search(s, t snap, open, passed map[int32]bool) ([]int32, float64, 
 		}
 	}
 	for _, a := range []int32{2 * s.edge, 2*s.edge + 1} {
-		if !n.goes(a) {
+		if !n.goes(a) || first >= 0 && a != first {
 			continue
 		}
 		if s.edge == t.edge && before(a, t) >= before(a, s) {

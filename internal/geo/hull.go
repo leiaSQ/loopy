@@ -16,6 +16,12 @@ import "math"
 // close, then shrink by close), which fills the notches between streets without moving
 // the outline outward.
 func Hull(lines [][]XY, cell, radius, close, minArea float64) [][]XY {
+	return Cover(lines, cell, radius, close, minArea, math.Inf(1))
+}
+
+// Cover is Hull filling only the holes smaller than maxHole (m²). Outer rings run
+// counterclockwise and holes clockwise, so the signed areas sum to the area covered.
+func Cover(lines [][]XY, cell, radius, close, minArea, maxHole float64) [][]XY {
 	bb := EmptyBBox()
 	for _, l := range lines {
 		for _, p := range l {
@@ -86,12 +92,33 @@ func Hull(lines [][]XY, cell, radius, close, minArea float64) [][]XY {
 			stack = append(stack, c+w)
 		}
 	}
+	// Holes no larger than maxHole are filled.
+	seen := make([]bool, w*h)
 	for c := range grid {
-		grid[c] = !outside[c]
+		if grid[c] || outside[c] || seen[c] {
+			continue
+		}
+		var hole []int
+		stack = append(stack[:0], c)
+		for len(stack) > 0 {
+			x := stack[len(stack)-1]
+			stack = stack[:len(stack)-1]
+			if grid[x] || seen[x] {
+				continue
+			}
+			seen[x] = true
+			hole = append(hole, x)
+			stack = append(stack, x-1, x+1, x-w, x+w) // a hole never touches the border
+		}
+		if float64(len(hole))*cell*cell <= maxHole {
+			for _, x := range hole {
+				grid[x] = true
+			}
+		}
 	}
 
 	// Drop small pieces (4-connected components).
-	seen := make([]bool, w*h)
+	clear(seen)
 	for c := range grid {
 		if !grid[c] || seen[c] {
 			continue
@@ -176,6 +203,17 @@ func Hull(lines [][]XY, cell, radius, close, minArea float64) [][]XY {
 		rings = append(rings, append(pts, pts[0]))
 	}
 	return rings
+}
+
+// Area is the area inside rings from Cover, m².
+func Area(rings [][]XY) (a float64) {
+	for _, r := range rings {
+		for k := range r {
+			p, q := r[k], r[(k+1)%len(r)]
+			a += (p.X*q.Y - q.X*p.Y) / 2
+		}
+	}
+	return a
 }
 
 // morph dilates (grow) or erodes the grid by a disc of radius r cells.

@@ -71,8 +71,9 @@ type cutLoop struct {
 	label string
 	route string
 	cuts  []access.Cut
-	stops []int32 // stops only the loop serves
-	rest  []int32 // the route's others
+	stops []int32        // stops only the loop serves
+	rest  []int32        // the route's others
+	reps  []*loop.Report // of cuts, in the same order
 }
 
 func runAccess(ctx context.Context, o *accessOpts, args []string) error {
@@ -193,7 +194,7 @@ func runAccess(ctx context.Context, o *accessOpts, args []string) error {
 			key := d.Format(time.DateOnly)
 			day, st := access.Apply(net.Days[key], cuts)
 			cut.Days[key] = day
-			more.Days[key], st.Added = access.Reinvest(net.Days[key], day, routes)
+			more.Days[key], st.Added = access.Reinvest(net.Days[key], day, routes, nil)
 			log.Printf("%s, %s: %d trips changed (%d held at the fastest bypass), %.1f of %.1f bus hours saved, which run %d more trips",
 				name, d.Format("Mon 2006-01-02"), st.Trips, st.Floored, st.SavedHrs, st.RouteHrs, st.Added)
 		}
@@ -407,7 +408,7 @@ func studyLoop(ctx context.Context, o *accessOpts, net *access.Network, name, la
 		if c.Saved, err = savedTime(o.cfg.Periods, rep); err != nil {
 			return out, nil, err
 		}
-		out.cuts = append(out.cuts, c)
+		out.cuts, out.reps = append(out.cuts, c), append(out.reps, rep)
 		if i > 0 {
 			continue
 		}

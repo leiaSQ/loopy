@@ -15,9 +15,11 @@ import (
 type Config struct {
 	// Groups maps a group name to GTFS route_ids. A route_id on its own is also accepted
 	// wherever a group is (see Routes), so single-route work needs no config entry.
-	Groups  map[string][]string `json:"groups"`
-	Loops   []Loop              `json:"loops"`
-	Periods []Period            `json:"periods"`
+	Groups map[string][]string `json:"groups"`
+	Loops  []Loop              `json:"loops"`
+	// Diversions are other routes sent through the streets a cut loop leaves.
+	Diversions []Diversion `json:"diversions,omitempty"`
+	Periods    []Period    `json:"periods"`
 }
 
 // Loop is one scheduled deviation: the stretch of a route's trip between the stop where
@@ -33,6 +35,36 @@ type Loop struct {
 	// network; empty means a straight line, which understates the bypass.
 	Bypass [][2]float64 `json:"bypass,omitempty"`
 	Note   string       `json:"note,omitempty"`
+}
+
+// Diversion is a route taken off its path to call at other stops and brought back to it.
+type Diversion struct {
+	Name  string       `json:"name"`
+	Route string       `json:"route"`
+	Label string       `json:"label,omitempty"` // for tables and figures; default Name
+	Paths []DivertPath `json:"paths"`           // one per direction
+}
+
+// DivertPath replaces the stretch between two of the route's stops, Leave and Rejoin,
+// both of which it still calls at.
+type DivertPath struct {
+	Direction int    `json:"direction"`
+	Leave     string `json:"leave"`
+	Rejoin    string `json:"rejoin"`
+	// Via is what the bus passes in between, in order: a stop_id it calls at, or
+	// "lon,lat" to drive through. The streets between them are routed.
+	Via []string `json:"via"`
+}
+
+func (c *Config) Diversion(name string) (*Diversion, error) {
+	var names []string
+	for i := range c.Diversions {
+		if c.Diversions[i].Name == name {
+			return &c.Diversions[i], nil
+		}
+		names = append(names, c.Diversions[i].Name)
+	}
+	return nil, fmt.Errorf("no diversion %q in config (have: %s)", name, strings.Join(names, ", "))
 }
 
 // Period is a named time-of-day window in service-local time (America/New_York).

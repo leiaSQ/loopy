@@ -190,6 +190,11 @@ func (g *Graph) Search(sources []Snap, cutoff float64) *Result {
 	return r
 }
 
+// Within is a Result made from distances found some other way, in the same metres.
+func (g *Graph) Within(dist map[int]float64, cutoff float64) *Result {
+	return &Result{g: g, Cutoff: cutoff, Dist: dist}
+}
+
 // DistAt is the network distance from the nearest source to a snapped point, +Inf when
 // beyond the cutoff.
 func (r *Result) DistAt(s Snap) float64 {
