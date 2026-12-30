@@ -45,7 +45,7 @@ func accessCmd() *command {
 	o := &accessOpts{}
 	o.cm.define(fs)
 	fs.StringVar(&o.dates, "dates", "2026-10-14,2026-10-24,2026-10-25", "service days to measure: a weekday, a Saturday and a Sunday, YYYY-MM-DD, comma-separated")
-	fs.Float64Var(&o.maxWalk, "max-walk", 800, "longest walk to a stop, between stops or from a stop, m; walking the whole way is limited only by the time budget")
+	fs.Float64Var(&o.maxWalk, "max-walk", access.DefaultParams.MaxWalk, "longest walk to a stop, between stops or from a stop, m. The default is 30 minutes, past which a longer limit changes nothing; a short one leaves people just beyond it no transit at all")
 	fs.StringVar(&o.days, "days", "all", "archived days of RT data the loops' time costs come from: all | last:N | YYYY-MM-DD[,..] | FROM..TO")
 	fs.Float64Var(&o.walk, "walk", 400, "what counts as near a stop when residents and places are grouped, m")
 	fs.Float64Var(&o.approach, "approach", 800, "corridor length either side of the loop whose speed prices the bypass, m")

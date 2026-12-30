@@ -44,7 +44,7 @@ func divertCmd() *command {
 func defineStudyFlags(fs *flag.FlagSet, o *accessOpts) {
 	o.cm.define(fs)
 	fs.StringVar(&o.dates, "date", "2026-10-14", "the service day, YYYY-MM-DD")
-	fs.Float64Var(&o.maxWalk, "max-walk", 800, "longest walk to a stop, between stops or from a stop, m; walking the whole way is limited only by the time budget")
+	fs.Float64Var(&o.maxWalk, "max-walk", access.DefaultParams.MaxWalk, "longest walk to a stop, between stops or from a stop, m. The default is 30 minutes, past which a longer limit changes nothing; a short one leaves people just beyond it no transit at all")
 	fs.StringVar(&o.days, "days", "all", "archived days of RT data the loop's time comes from: all | last:N | YYYY-MM-DD[,..] | FROM..TO")
 	fs.Float64Var(&o.approach, "approach", 800, "corridor length either side of the loop whose speed prices the bypass, m")
 	fs.StringVar(&o.people, "people", "layer", "residents and jobs from: layer | raw (as in loopy loop)")

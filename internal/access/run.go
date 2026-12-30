@@ -25,9 +25,12 @@ type Params struct {
 }
 
 // DefaultParams: the walk speed makes the loop report's 400 m the usual five minutes,
-// and departures seven minutes apart fall on every phase of the usual headways.
+// and departures seven minutes apart fall on every phase of the usual headways. Nobody
+// may walk all the way to a destination and yet not to a bus, so MaxWalk is set where it
+// no longer binds: beyond 30 minutes on foot to or from a vehicle, a longer limit changes
+// nothing within the hour. At 800 m, cutting a loop left people past it no transit at all.
 var DefaultParams = Params{
-	WalkSpeed: 400.0 / 300, MaxWalk: 800, StopChange: 60, StationExtra: 90, StationChange: 120,
+	WalkSpeed: 400.0 / 300, MaxWalk: 2400, StopChange: 60, StationExtra: 90, StationChange: 120,
 	Step: 7 * 60, Budget: 60 * 60,
 }
 

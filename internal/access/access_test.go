@@ -69,6 +69,10 @@ func TestRunAgainstBruteForce(t *testing.T) {
 	reused := 0.0
 	for seed := range uint64(30) {
 		rng := rand.New(rand.NewPCG(seed, 1))
+		p.MaxWalk = DefaultParams.MaxWalk
+		if seed%2 == 0 {
+			p.MaxWalk = 800 // short enough that some scenarios are out of reach and reused
+		}
 		xs := make([]float64, 25)
 		for i := range xs {
 			xs[i] = float64(rng.IntN(2000)) * 10
@@ -252,5 +256,19 @@ func TestApplyAndReinvest(t *testing.T) {
 	after, st = Apply(before, []Cut{cut})
 	if st.Floored != 60 || after.Trips[0].Calls[2].Arr != 22500 {
 		t.Errorf("floor not kept: %+v %v", st, after.Trips[0].Calls)
+	}
+}
+
+// Someone 1.5 km from the only stop walks to it rather than having no transit.
+func TestWalksToADistantStop(t *testing.T) {
+	net := network([]float64{1500, 11000}, []Trip{{Route: "A", Calls: []Call{{0, 29400, 29400}, {1, 30300, 30300}}}})
+	win := []Window{{"am", day, 7*3600 + 50*60, 7*3600 + 51*60}}
+	res, err := Run(context.Background(), net, street(12), []Origin{{Pt: geo.XY{}, Pop: 1, Block: "110010000000000"}},
+		[]Dest{{Pt: geo.XY{X: 11000}, Kind: Jobs, N: 1}}, win, []Scenario{{Name: "base"}}, DefaultParams, quiet)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := res.N[0][0][0][Jobs]; got != 1 {
+		t.Errorf("reached %v jobs, want 1", got)
 	}
 }
